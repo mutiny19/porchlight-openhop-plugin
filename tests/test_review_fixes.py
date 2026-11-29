@@ -181,11 +181,12 @@ def test_remove_counts_a_missing_companion_as_removed(tmp_path):
     assert ("DELETE", "/api/delete_identity") not in p.api.calls
 
 
-def test_remove_retried_after_the_companion_went_is_ok(tmp_path):
+def test_a_failed_delete_is_a_failure_even_when_the_list_comes_back_empty(tmp_path):
+    # Changed in 0.11.2 (second review): an empty list after a failed delete is not proof it's gone.
     p = pc.Porch(tmp_path)
     p.configure({}, FakeApi(companions=[pc.IDENTITY], delete_error=RuntimeError("timed out"), gone_after_delete=True))
     p.remove()
-    assert p.s["steps"][0]["ok"]  # the delete errored but the companion is gone
+    assert not p.s["steps"][0]["ok"] and "timed out" in p.s["steps"][0]["text"]
 
 
 def test_remove_reports_a_companion_that_is_still_there(tmp_path):

@@ -102,7 +102,11 @@ porch again before that works (Porchlight picks another port and key), and resta
   Before every post, Porchlight reads the key in its companion's channel slot. If anything changed it, Porchlight goes
   dark until its owner lights it again. It transmits at most `max_posts_per_hour` (30) times an hour, counting
   every transmission, and the count survives a restart. It waits for quiet air before each post and never resends
-  on its own: someone who missed an answer can knock again.
+  on its own: someone who missed an answer can knock again. Turn off cancels every post that hasn't reached openHop's
+  send API yet, including the rest of an answer under way.
+  Known limitation: the count is saved right after each post. If that save fails (a full or read-only card), the post
+  still counts until Porchlight restarts, but a restart can forget it and allow up to one extra post per failed save
+  that hour. Porchlight logs `couldn't save after posting` when this happens.
 - **openHop changes.** Light the porch adds one companion identity (`porchlight`, bound to `127.0.0.1` on a free port
   between 5060 and 5099) to openHop's configuration. Remove deletes it. Nothing else in openHop is changed.
 - **Credentials.** Connect creates one openHop API token named `porchlight`. openHop API

@@ -45,9 +45,11 @@ async function api(path, opts = {}) {
     state.tokens.delete(id); return {};
   }
   if (path.startsWith("/api/plugins/runtime")) return { runtime: { porch: S.porch } };
+  if (path === "/api/stats") return { uptime_seconds: S.uptime ?? 1e6 };
   if (path === "/api/identities") return { configured_companions: state.companion ? [{ name: "porchlight" }] : [] };
   if (path.startsWith("/api/delete_identity") && method === "DELETE") {
     if (S.companionStuck) throw fail(500, "busy");
+    if (S.companionDropped) { state.companion = false; throw fail(500, "Failed to save configuration to file"); }
     state.companion = false; return {};
   }
   throw fail(404, "no route " + path);
@@ -136,5 +138,41 @@ def test_remove_finishes_when_the_token_was_revoked_outside_porchlight():
 def test_remove_says_so_when_the_page_cannot_delete_the_companion_either():
     r = run(run="remove", requestId="r1", porch=REFUSED, settings={"api_token": "tok7", "api_token_id": 7}, tokens=[],
             companion=True, companionStuck=True)
-    assert "Press Remove again" in r["error"] and r["companion"] is True
+    assert "press remove again" in r["error"].lower() and r["companion"] is True
     assert r["settings"]["api_token_id"] == 7
+
+
+# ---- 0.11.2: a failed delete stays a failure (catalogue review, item 4) ----
+
+def test_the_page_reports_a_failed_delete_even_when_the_list_comes_back_empty():
+    # openHop drops the companion from its list in memory, then fails to save its config: still a failure.
+    r = run(run="remove", requestId="r1", porch=REFUSED, settings={"api_token": "tok7", "api_token_id": 7}, tokens=[],
+            companion=True, companionDropped=True)
+    assert r["error"] and "Failed to save configuration" in r["error"] and "restart openHop" in r["error"]
+    assert not r["note"].startswith("Removed")
+    assert r["settings"]["api_token_id"] == 7  # the token is kept for the retry
+    assert r["settings"]["remove_failed"]["error"].startswith("Failed to save")
+
+
+def test_the_page_retry_before_a_restart_is_still_a_failure():
+    import time
+    settings = {"api_token": "tok7", "api_token_id": 7, "remove_failed": {"at": time.time() - 60, "error": "x"}}
+    r = run(run="remove", requestId="r1", porch=REFUSED, settings=settings, tokens=[], companion=False,
+            companionDropped=True, uptime=1e6)  # openHop has been up since before the failure
+    assert r["error"] and "restart openHop" in r["error"] and r["settings"]["api_token_id"] == 7
+
+
+def test_the_page_retry_after_a_restart_with_no_companion_finishes():
+    import time
+    settings = {"api_token": "tok7", "api_token_id": 7, "remove_failed": {"at": time.time() - 600, "error": "x"}}
+    r = run(run="remove", requestId="r1", porch=REFUSED, settings=settings, tokens=[], companion=False, uptime=30)
+    assert r["error"] is None and r["note"].startswith("Removed")
+    assert r["settings"]["remove_failed"] is None and r["settings"]["remove_confirmed_at"]
+
+
+def test_the_page_honours_a_failure_the_backend_recorded():
+    import time
+    porch = {**REFUSED, "remove_pending": {"at": time.time() - 60, "error": "busy"}}
+    r = run(run="remove", requestId="r1", porch=porch, settings={"api_token": "tok7", "api_token_id": 7}, tokens=[],
+            companion=False, companionDropped=True, uptime=1e6)
+    assert r["error"] and "restart openHop" in r["error"]

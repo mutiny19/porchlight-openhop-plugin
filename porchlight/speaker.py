@@ -59,6 +59,7 @@ class Speaker:
         self.started = time.time()
         self.lock = threading.RLock()  # speaker.json state is touched from the main thread and answer threads
         self.answer_lock = threading.Lock()  # one answer on air at a time: no interleaved parts, one cap check
+        self._tl = threading.local()  # per answer thread: the porch generation it was asked under
         self.st = {"greeted": {}, "announced": {}}
         try:
             self.st.update(json.loads(self.path.read_text()))
@@ -103,10 +104,13 @@ class Speaker:
             os.replace(tmp, self.path)
 
     def _spawn(self, fn, *args) -> None:
-        threading.Thread(target=self._guarded, args=(fn, *args), daemon=True).start()
+        # The porch's dark_gen when this was asked: a Turn off from now on cancels every post of the answer, even if
+        # the porch is lit again before the answer's turn comes.
+        gen = getattr(self.porch, "dark_gen", None)
+        threading.Thread(target=self._guarded, args=(fn, gen, *args), daemon=True).start()
 
-    @staticmethod
-    def _guarded(fn, *args):
+    def _guarded(self, fn, gen, *args):
+        self._tl.gen = gen
         try:
             fn(*args)
         except Exception as e:
@@ -287,15 +291,24 @@ class Speaker:
         return ok_all
 
     def _resend_part(self, part: str, sender: str) -> bool:
-        """One part again, for `porchlight 2 of 3`: with @[who] when it still fits, else as it was sent."""
+        """One part again, for `porchlight 2 of 3`: with @[who] when it still fits, else as it was sent. It waits its
+        turn behind an answer already going out and is admitted against the hourly cap the same way, so it can't
+        take a post an answer under way still needs."""
         tagged = f"@[{sender}] {part}"
-        return self._post(tagged if len(tagged.encode()) <= self.porch.budget() else part, sender)
+        with self.answer_lock:
+            if getattr(self.porch, "posts_left", lambda: 1)() < 1:
+                log.warning("speaker: part %r for %s held, the hourly cap is used up", part[:30], sender)
+                return False
+            return self._post(tagged if len(tagged.encode()) <= self.porch.budget() else part, sender)
 
     def _post(self, text: str, sender: str = "", quiet: float = 5.0) -> bool:
         """One post, never resent: from here we can't tell whether a post got out (the relay that carried it is often
         out of our hearing), so a resend would mostly be airtime spent on a message people already have. Someone who
         missed an answer can knock again."""
-        return self.porch.say(text, quiet_s=quiet, max_s=30.0)
+        gen = getattr(self._tl, "gen", None)
+        if gen is None:
+            return self.porch.say(text, quiet_s=quiet, max_s=30.0)
+        return self.porch.say(text, quiet_s=quiet, max_s=30.0, gen=gen)
 
     # ---- news (main thread, after each poll) ----
     def consider_news(self) -> None:
@@ -334,10 +347,11 @@ class Speaker:
             if self.heard_ann.get(name, 0) >= claimed:
                 log.info("speaker: %s skipped, another porch announced it", name)
                 return
-            if self.area:
-                self._post(f"{name} ({self.area})")
-            else:
-                self._post(name)
+            with self.answer_lock:  # like a requested part: after any answer under way, and only if the cap allows
+                if getattr(self.porch, "posts_left", lambda: 1)() < 1:
+                    log.info("speaker: %s not announced, the hourly cap is used up", name)
+                    return
+                self._post(f"{name} ({self.area})" if self.area else name)
         finally:
             self.pending.discard(name)
             self._save()

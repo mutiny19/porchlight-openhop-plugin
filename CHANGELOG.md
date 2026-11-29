@@ -1,5 +1,24 @@
 # Changelog
 
+## 0.11.2
+
+Fixes from the second catalogue review.
+
+- **Missing settings no longer erase private channels.** If `config.json` is missing when Porchlight starts on an
+  existing install, it keeps the saved channels and their messages and reads the settings again on the next pass,
+  instead of applying empty settings. After three tries the page says the settings file is missing. A genuinely fresh
+  install (no settings ever saved) starts as before.
+- **Turn off cancels sends already under way.** Turn off and the moment of sending exclude each other: once Turn off is
+  done, no post that hadn't yet reached openHop's send API goes out, including one waiting on the channel-slot check,
+  and none of an answer that was asked before the Turn off, even if the porch is lit again meanwhile.
+- **Asking for one part again (`porchlight 1 of 2`) waits its turn.** It goes out after any answer already under way and
+  is checked against the hourly cap the same way, so it can't use a post that answer still needs.
+- **A failed Remove stays failed.** A delete that fails is reported even if openHop's companion list then comes back
+  empty (openHop can drop it from the list and still keep it in its saved config). The failure is kept, so Remove can
+  try again, and clears when a later delete succeeds or the list is still empty after openHop restarts. The page's own
+  fallback (when openHop refuses Porchlight's token) works the same way and keeps the token for the retry.
+- Documented: if saving the hourly count fails right after a post, a restart can forget that post (README, Safety).
+
 ## 0.11.1
 
 Fixes from the openHop plugin catalogue review.

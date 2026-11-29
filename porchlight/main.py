@@ -80,6 +80,7 @@ class Watcher:
         self.cfg: dict = {}
         self.cfg_mtime = None
         self.cfg_bad, self.cfg_error = 0, ""
+        self.has_state = False  # the saved state is from an install that had settings (see load_state)
         self.store = Store()
         self.cursor = None  # newest packet timestamp already fetched
         self.status = "starting"
@@ -129,7 +130,15 @@ class Watcher:
         except FileNotFoundError:
             if self.cfg or self.cfg_mtime == "missing":
                 return False  # gone for a moment (being replaced): keep the settings we have
-            cfg = {}  # a first run with no settings file yet
+            if self.has_state:
+                # An existing install whose settings file is missing (at startup too): empty settings would drop every
+                # private channel and its messages from the state just loaded. Keep it all and read again next pass.
+                self.cfg_bad += 1
+                log.warning("settings file missing on an existing install; keeping the saved state, trying again")
+                if self.cfg_bad >= 3:
+                    self.cfg_error = "settings file missing; keeping the saved channels until it is back"
+                return False
+            cfg = {}  # a genuinely fresh install: no settings and no saved state yet
             mtime = "missing"
         except (OSError, ValueError) as e:
             # Caught part way through a save (or unreadable): never apply it, not even at startup, because empty
@@ -142,6 +151,8 @@ class Watcher:
         self.cfg_bad, self.cfg_error = 0, ""
         self.cfg = cfg
         self.cfg_mtime = mtime
+        if mtime != "missing":
+            self.has_state = True  # from now on a missing settings file means "gone", not "fresh install"
         self.store.configure(self.cfg)
         self.api_base = resolve_api_base(self.cfg)
         self.porch.configure(self.cfg, Api(self.api_base, self._token()) if self._token() else None)
@@ -158,6 +169,8 @@ class Watcher:
             return
         self.store.load_state(d)
         self.cursor = d.get("cursor")
+        # An existing install: settings were loaded before this state was saved, or it holds private channels.
+        self.has_state = bool(d.get("had_settings")) or any(c.kind == "private" for c in self.store.channels.values())
         log.info("state restored: %d channels, cursor=%s", len(self.store.channels), self.cursor)
         try:
             self.sources_cache = json.loads(self.sources_path.read_text())
@@ -178,7 +191,7 @@ class Watcher:
             self.state_dirty = True
         # The full state (incl. undecoded payloads) is bigger: write it only after changes, at most once a minute (SD card).
         if self.state_dirty and (force or now - self.last_state_write > 60):
-            self._atomic_write(self.state_path, {**self.store.to_state(), "cursor": self.cursor})
+            self._atomic_write(self.state_path, {**self.store.to_state(), "cursor": self.cursor, "had_settings": self.has_state})
             self.last_state_write = now
             self.state_dirty = False
 

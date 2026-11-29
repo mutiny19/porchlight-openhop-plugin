@@ -93,6 +93,11 @@ class Porch:
         self.cfg: dict = {}
         self.send_lock = threading.Lock()
         self.save_lock = threading.Lock()
+        # Turn off and the moment of sending exclude each other: once go_dark returns, no post that hasn't reached
+        # the send API yet will. dark_gen counts every go_dark, so a post (or a whole answer) that started before an
+        # Off is dropped even if the porch was lit again in between. Re-entrant: say() can go dark while holding it.
+        self.gate = threading.RLock()
+        self.dark_gen = 0
         # [(t, text)] every transmission in the last hour: the hourly cap counts these, and we know our own posts when
         # they come back on air. Kept in porch.json so a restart doesn't reset the cap.
         now = time.time()
@@ -121,12 +126,15 @@ class Porch:
         return str(self.cfg.get("area") or "").strip() or self.s.get("area", "")
 
     def view(self) -> dict:
-        return {k: self.s.get(k) for k in ("lit", "reason", "area", "auto_area", "lat", "lon", "port", "lit_at", "steps", "done_request")} | {"area": self.area}
+        return {k: self.s.get(k) for k in ("lit", "reason", "area", "auto_area", "lat", "lon", "port", "lit_at", "steps", "done_request",
+                                          "remove_pending")} | {"area": self.area}
 
     def go_dark(self, reason: str) -> None:
-        if self.s.get("lit") or self.s.get("reason") != reason:
-            log.warning("porch dark: %s", reason)
-        self.s.update(lit=False, reason=reason)
+        with self.gate:  # waits for a send already at the API to return; every later one sees the new generation
+            self.dark_gen += 1
+            if self.s.get("lit") or self.s.get("reason") != reason:
+                log.warning("porch dark: %s", reason)
+            self.s.update(lit=False, reason=reason)
         self._save()
 
     # ---- lighting ----
@@ -230,11 +238,24 @@ class Porch:
         comps = (self.api.call("GET", "/api/identities") or {}).get("configured_companions") or []
         return any(c.get("name") == IDENTITY for c in comps)
 
+    def _openhop_started(self) -> float | None:
+        """When openHop last started (from its uptime), or None if it can't be told."""
+        try:
+            up = float((self.api.call("GET", "/api/stats") or {}).get("uptime_seconds"))
+        except Exception:
+            return None
+        return time.time() - up
+
     def remove(self) -> None:
         """Turn off and delete the companion Light the porch created, so nothing of Porchlight is left in openHop's
-        config (do this before uninstalling). Lighting again later creates a fresh one. A companion that isn't there
-        (the porch was never lit, or an earlier Remove already deleted it) counts as removed, so Remove can always
-        finish and the page can go on to revoke the API token."""
+        config (do this before uninstalling). Lighting again later creates a fresh one.
+
+        A companion that was never there (the porch was never lit, or an earlier Remove finished) counts as removed.
+        A delete that fails is a failure even if the companion list then comes back empty: openHop can drop it from
+        the list in memory and still keep it in its saved config. The failure is kept in porch.json (remove_pending)
+        and only clears when a later delete succeeds, or the list is still empty after openHop has restarted (it
+        reloads the list from the saved config). The page's own fallback delete clears it the same way
+        (remove_confirmed_at in the settings)."""
         self.go_dark("Turned off and its companion removed")
         try:
             if not self.api:
@@ -242,16 +263,29 @@ class Porch:
                                     "ok": False, "token_refused": True}]
                 self._save()
                 return
-            if not self._has_companion():
+            pending = self.s.get("remove_pending") or None
+            if pending and float(self.cfg.get("remove_confirmed_at") or 0) > float(pending.get("at") or 0):
+                pending = self.s["remove_pending"] = None  # the page removed it with the owner's sign-in since
+            there = self._has_companion()
+            if not there and not pending:
                 text = f"No companion '{NODE_NAME}' in openHop: nothing to remove"
+            elif not there and (self._openhop_started() or 0) > float(pending.get("at") or 0):
+                text = f"Companion '{NODE_NAME}' removed from openHop (gone after openHop restarted)"
             else:
                 try:
                     self.api.call("DELETE", "/api/delete_identity", name=IDENTITY, type="companion")
-                except Exception:
-                    if self._has_companion():  # really still there: report the delete's own error
+                except Exception as e:
+                    self.s["remove_pending"] = {"at": time.time(), "error": str(e)[:200], "name": IDENTITY}
+                    if getattr(e, "code", None) in (401, 403):
                         raise
+                    raise PorchError(f"{e}. openHop may still have it saved: restart openHop, then press Remove "
+                                     f"again") from e
+                if self._has_companion():
+                    self.s["remove_pending"] = {"at": time.time(), "error": "still listed after the delete",
+                                                "name": IDENTITY}
+                    raise PorchError("openHop still lists it after the delete. Press Remove again")
                 text = f"Companion '{NODE_NAME}' removed from openHop"
-            self.s.update(steps=[{"text": text, "ok": True}], port=None)
+            self.s.update(steps=[{"text": text, "ok": True}], port=None, remove_pending=None)
         except Exception as e:
             step = {"text": f"Couldn't remove the companion: {e}", "ok": False}
             if getattr(e, "code", None) in (401, 403):
@@ -298,8 +332,11 @@ class Porch:
                 return
             time.sleep(1)
 
-    def say(self, text: str, quiet_s: float = 5.0, max_s: float = 20.0) -> bool:
-        """Post text in #porchlight, and only there. One post at a time, rate-capped, guard checked right before."""
+    def say(self, text: str, quiet_s: float = 5.0, max_s: float = 20.0, gen: int | None = None) -> bool:
+        """Post text in #porchlight, and only there. One post at a time, rate-capped, guard checked right before.
+        gen: the dark_gen the caller started under (an answer passes the one from when it was asked); a Turn off since
+        then cancels the post, including one that was already inside the guard's slow channel read."""
+        gen = self.dark_gen if gen is None else gen
         text = text.strip()
         if not text:
             return False
@@ -313,18 +350,25 @@ class Porch:
             if len(self.sent) >= cap:  # every transmission counts, a part someone asked for again too
                 log.warning("porch: %d posts in the last hour, holding %r", cap, text[:40])
                 return False
+            if self.dark_gen != gen:
+                log.info("porch: turned off since this was asked, dropping %r", text[:40])
+                return False
             self.quiet_air(quiet_s, max_s)
             if not self.check():
                 return False
-            try:
-                out = self.api.call("POST", "/api/companion/send_channel_message",
-                                    {"channel_idx": SLOT, "text": text, "companion_name": IDENTITY})
-                ok = bool((out or {}).get("sent"))
-            except Exception as e:
-                log.warning("porch send failed: %s", e)
-                ok = False
-                if getattr(e, "code", None) == 404:  # openHop doesn't know our companion any more
-                    self.go_dark("openHop lost Porchlight's companion: press Light the porch again")
+            with self.gate:
+                if not self.lit or self.dark_gen != gen:  # turned off during the quiet wait or the slot read
+                    log.info("porch: turned off before sending, dropping %r", text[:40])
+                    return False
+                try:
+                    out = self.api.call("POST", "/api/companion/send_channel_message",
+                                        {"channel_idx": SLOT, "text": text, "companion_name": IDENTITY})
+                    ok = bool((out or {}).get("sent"))
+                except Exception as e:
+                    log.warning("porch send failed: %s", e)
+                    ok = False
+                    if getattr(e, "code", None) == 404:  # openHop doesn't know our companion any more
+                        self.go_dark("openHop lost Porchlight's companion: press Light the porch again")
             if ok:
                 self.sent.append((time.time(), text))
                 self.last_post = time.time()

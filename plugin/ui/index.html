@@ -441,11 +441,29 @@ label.check input { margin-top: 4px; accent-color: var(--lamp); }
     const r = await api("/api/identities");
     return ((r && r.configured_companions) || []).some((c) => c.name === COMPANION);
   }
-  async function removeCompanionAsOwner() {
-    if (!await companionThere()) return;
+  // When openHop last started (seconds), from its uptime; null when it can't be told.
+  async function openhopStarted() {
+    try { const up = Number((await api("/api/stats") || {}).uptime_seconds); return Number.isFinite(up) ? Date.now() / 1000 - up : null; }
+    catch (e) { if (e.signin) throw e; return null; }
+  }
+  // A failed delete stays a failure even if the companion list then comes back empty: openHop can drop it from the
+  // list in memory and still keep it in its saved config. The failure (ours in the settings, or the backend's in
+  // porch.remove_pending) clears only when a later delete succeeds, or the list is still empty after openHop restarted.
+  async function removeCompanionAsOwner(p = {}) {
+    const cur = await readSettings();
+    const pendingAt = Math.max(Number((p.remove_pending || {}).at) || 0, Number((cur.remove_failed || {}).at) || 0);
+    const confirmed = () => saveSettings({ ...cur, remove_failed: null, remove_confirmed_at: Date.now() / 1000 });
+    const failed = async (why) => {
+      await saveSettings({ ...cur, remove_failed: { at: Date.now() / 1000, error: why } });
+      return new Error(`Couldn't remove Porchlight's companion (${why}). openHop may still have it saved: restart openHop, then press Remove again`);
+    };
+    const there = await companionThere();
+    if (!there && !pendingAt) return;
+    if (!there && ((await openhopStarted()) || 0) > pendingAt) return confirmed();
     try { await api(`/api/delete_identity?name=${COMPANION}&type=companion`, { method: "DELETE" }); }
-    catch (e) { if (e.signin) throw e; }
-    if (await companionThere()) throw new Error("Couldn't remove Porchlight's companion. Press Remove again");
+    catch (e) { if (e.signin) throw e; throw await failed(e.message); }
+    if (await companionThere()) throw await failed("still listed after the delete");
+    await confirmed();
   }
   // After the backend has deleted its companion (it needs the token for that), revoke the token the page made.
   async function finishRemove(id, note) {
@@ -459,7 +477,7 @@ label.check input { margin-top: 4px; accent-color: var(--lamp); }
     // Keep the token unless the companion is really gone: Remove needs it to try again.
     if (!done) throw new Error("Porchlight didn't confirm the remove. Check it's running, then press Remove again");
     const failed = (p.steps || []).find((s) => !s.ok);
-    if (failed && failed.token_refused) await removeCompanionAsOwner();  // its token no longer works: do it ourselves
+    if (failed && failed.token_refused) await removeCompanionAsOwner(p);  // its token no longer works: do it ourselves
     else if (failed) throw new Error(failed.text);
     const cur = await readSettings();
     if (cur.api_token_id != null) {
