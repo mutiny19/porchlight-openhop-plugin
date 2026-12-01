@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.11.3
+
+Fix from the third catalogue review.
+
+- **A Remove failure recorded by the page holds after Connect again.** When openHop refused Porchlight's token, the
+  page removed the companion with the owner's sign-in and recorded any failure in the settings. After Connect again
+  the backend could retry, see openHop's empty in-memory list and report success while the companion might still be
+  saved. Now the backend counts a failure recorded by either path, so its retry follows the same rule (a delete that
+  succeeds, or an empty list after openHop restarted), and it reports which failure it cleared. The page drops its own
+  failure, and revokes the token, only when the backend confirms it covered that failure; otherwise the page checks
+  for itself and keeps the failure and the token.
+
 ## 0.11.2
 
 Fixes from the second catalogue review.

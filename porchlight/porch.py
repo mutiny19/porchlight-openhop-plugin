@@ -127,7 +127,7 @@ class Porch:
 
     def view(self) -> dict:
         return {k: self.s.get(k) for k in ("lit", "reason", "area", "auto_area", "lat", "lon", "port", "lit_at", "steps", "done_request",
-                                          "remove_pending")} | {"area": self.area}
+                                          "remove_pending", "remove_cleared_at")} | {"area": self.area}
 
     def go_dark(self, reason: str) -> None:
         with self.gate:  # waits for a send already at the API to return; every later one sees the new generation
@@ -246,6 +246,20 @@ class Porch:
             return None
         return time.time() - up
 
+    def _pending_removal(self) -> dict | None:
+        """The latest failed delete not resolved since, recorded by either path: ours (remove_pending in porch.json) or
+        the page's fallback (remove_failed in the settings). Both count, so a failure the page recorded with the
+        owner's sign-in isn't forgotten when Connect again gives the backend a working token."""
+        confirmed = float(self.cfg.get("remove_confirmed_at") or 0)
+        mine = self.s.get("remove_pending") or None
+        if mine and confirmed > float(mine.get("at") or 0):
+            mine = self.s["remove_pending"] = None  # the page removed it with the owner's sign-in since
+        page = self.cfg.get("remove_failed")
+        if not isinstance(page, dict) or float(page.get("at") or 0) <= confirmed:
+            page = None
+        found = [f for f in (mine, page) if f]
+        return max(found, key=lambda f: float(f.get("at") or 0)) if found else None
+
     def remove(self) -> None:
         """Turn off and delete the companion Light the porch created, so nothing of Porchlight is left in openHop's
         config (do this before uninstalling). Lighting again later creates a fresh one.
@@ -255,7 +269,8 @@ class Porch:
         the list in memory and still keep it in its saved config. The failure is kept in porch.json (remove_pending)
         and only clears when a later delete succeeds, or the list is still empty after openHop has restarted (it
         reloads the list from the saved config). The page's own fallback delete clears it the same way
-        (remove_confirmed_at in the settings)."""
+        (remove_confirmed_at in the settings), and a failure the page's fallback recorded (remove_failed in the
+        settings) holds the backend to the same rule."""
         self.go_dark("Turned off and its companion removed")
         try:
             if not self.api:
@@ -263,9 +278,7 @@ class Porch:
                                     "ok": False, "token_refused": True}]
                 self._save()
                 return
-            pending = self.s.get("remove_pending") or None
-            if pending and float(self.cfg.get("remove_confirmed_at") or 0) > float(pending.get("at") or 0):
-                pending = self.s["remove_pending"] = None  # the page removed it with the owner's sign-in since
+            pending = self._pending_removal()
             there = self._has_companion()
             if not there and not pending:
                 text = f"No companion '{NODE_NAME}' in openHop: nothing to remove"
@@ -285,7 +298,9 @@ class Porch:
                                                 "name": IDENTITY}
                     raise PorchError("openHop still lists it after the delete. Press Remove again")
                 text = f"Companion '{NODE_NAME}' removed from openHop"
-            self.s.update(steps=[{"text": text, "ok": True}], port=None, remove_pending=None)
+            # remove_cleared_at tells the page which failure this covered, so it can drop its own remove_failed
+            self.s.update(steps=[{"text": text, "ok": True}], port=None, remove_pending=None,
+                          remove_cleared_at=float((pending or {}).get("at") or 0) or None)
         except Exception as e:
             step = {"text": f"Couldn't remove the companion: {e}", "ok": False}
             if getattr(e, "code", None) in (401, 403):

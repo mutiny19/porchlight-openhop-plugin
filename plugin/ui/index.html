@@ -465,6 +465,19 @@ label.check input { margin-top: 4px; accent-color: var(--lamp); }
     if (await companionThere()) throw await failed("still listed after the delete");
     await confirmed();
   }
+  // The backend reported success. A failure this page recorded earlier (remove_failed, e.g. before Connect again
+  // gave the backend a working token) only clears if the backend says it covered it (remove_cleared_at); otherwise
+  // the page checks for itself, which keeps the failure unless a delete succeeds or openHop restarted since.
+  async function reconcilePageFailure(p) {
+    const cur = await readSettings();
+    const at = Number((cur.remove_failed || {}).at) || 0;
+    if (!at || at <= (Number(cur.remove_confirmed_at) || 0)) return;
+    if ((Number(p.remove_cleared_at) || 0) >= at) {
+      await saveSettings({ ...cur, remove_failed: null, remove_confirmed_at: Date.now() / 1000 });
+      return;
+    }
+    await removeCompanionAsOwner(p);
+  }
   // After the backend has deleted its companion (it needs the token for that), revoke the token the page made.
   async function finishRemove(id, note) {
     let p = {}, done = false;
@@ -479,6 +492,7 @@ label.check input { margin-top: 4px; accent-color: var(--lamp); }
     const failed = (p.steps || []).find((s) => !s.ok);
     if (failed && failed.token_refused) await removeCompanionAsOwner(p);  // its token no longer works: do it ourselves
     else if (failed) throw new Error(failed.text);
+    else await reconcilePageFailure(p);
     const cur = await readSettings();
     if (cur.api_token_id != null) {
       await revokeOwnToken(cur);  // throws, keeping the token and its id, unless openHop no longer has it

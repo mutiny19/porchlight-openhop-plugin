@@ -49,6 +49,7 @@ async function api(path, opts = {}) {
   if (path === "/api/identities") return { configured_companions: state.companion ? [{ name: "porchlight" }] : [] };
   if (path.startsWith("/api/delete_identity") && method === "DELETE") {
     if (S.companionStuck) throw fail(500, "busy");
+    if (S.strictDelete && !state.companion) throw fail(200, "Companion 'porchlight' not found");  // as openHop does
     if (S.companionDropped) { state.companion = false; throw fail(500, "Failed to save configuration to file"); }
     state.companion = false; return {};
   }
