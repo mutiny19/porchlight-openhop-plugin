@@ -202,7 +202,8 @@ ROOT = pm.Path(__file__).resolve().parents[1]
 def test_the_installed_versions_notes_are_found():
     assert notes.section(__version__), "CHANGELOG.md needs a section for the version being released"
     v = notes.view()
-    assert v["version"] == __version__ and "Turn off stays off" in v["notes"] and v["all"].startswith("https://")
+    assert v["version"] == __version__ and v["notes"] and v["all"].startswith("https://")
+    assert "Turn off stays off" in notes.section("0.13.0")
 
 
 def test_a_section_stops_at_the_next_version():

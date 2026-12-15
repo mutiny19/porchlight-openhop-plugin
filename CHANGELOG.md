@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 (in progress)
+## 0.14.0-dev.1
 
 Suggestions from the openHop team's review of 0.13.0, for a mesh with many porches and other automation on it.
 

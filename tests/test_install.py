@@ -57,7 +57,7 @@ SHA = hashlib.sha256(WHEEL).hexdigest()
 
 
 def bump(v):
-    a, b, c = up.parse_version(v)
+    a, b, c, _ = up.installed_key(v)
     return f"{a}.{b}.{c + 1}"
 
 
@@ -158,3 +158,9 @@ def test_page_offers_update_only_for_github_installs():
     assert "managed === false && u.available" in page
     fn = page[page.index('$("update").onclick'):]
     assert fn.index("u.ready !== u.latest") < fn.index("/api/plugins/install")
+
+
+def test_a_test_build_is_offered_the_release_it_leads_to():
+    assert up.newer("0.14.0", "0.14.0-dev.1") and up.newer("0.14.1", "0.14.0-dev.1")
+    assert not up.newer("0.13.0", "0.14.0-dev.1") and not up.newer("0.14.0", "0.14.0")
+    assert up.newer("0.14.0", "0.13.0") and not up.parse_version("0.14.0-dev.1")  # releases stay plain versions

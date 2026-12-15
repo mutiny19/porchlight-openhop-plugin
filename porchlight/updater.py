@@ -39,9 +39,19 @@ def parse_version(v: str) -> tuple[int, int, int] | None:
     return tuple(int(x) for x in m.groups()) if m else None
 
 
+_INSTALLED = re.compile(r"^v?(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$")
+
+
+def installed_key(v: str) -> tuple[int, int, int, int] | None:
+    """The installed version, which may be a test build like 0.14.0-dev.1: it sorts after 0.13.0 and before 0.14.0,
+    so the real 0.14.0 is offered to it. Releases on GitHub are always plain versions (parse_version)."""
+    m = _INSTALLED.match(str(v or "").strip())
+    return (int(m[1]), int(m[2]), int(m[3]), 0 if m[4] else 1) if m else None
+
+
 def newer(candidate: str, current: str) -> bool:
-    a, b = parse_version(candidate), parse_version(current)
-    return bool(a and b and a > b)
+    a, b = parse_version(candidate), installed_key(current)
+    return bool(a and b and a + (1,) > b)
 
 
 def _get(url: str, opener, limit: int) -> bytes:

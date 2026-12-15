@@ -15,13 +15,15 @@ PYPROJECT = (ROOT / "pyproject.toml").read_text()
 
 def test_versions_agree():
     py = re.search(r'^version = "([^"]+)"', PYPROJECT, re.M).group(1)
-    assert py == MANIFEST["version"] == __version__
+    # a test build is 0.14.0-dev.1 to openHop and the page, and 0.14.0.dev1 to Python packaging (PEP 440)
+    assert MANIFEST["version"] == __version__
+    assert py == re.sub(r"-dev\.(\d+)$", r".dev\1", __version__)
 
 
 def test_manifest_shape():
     assert MANIFEST["schema"] == 1
     assert re.fullmatch(r"[a-z0-9][a-z0-9._-]*", MANIFEST["id"]) and ".." not in MANIFEST["id"]
-    assert re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)", MANIFEST["version"])
+    assert re.fullmatch(r"(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)(-dev\.[1-9]\d*)?", MANIFEST["version"])
     # the runtime entrypoint is the console script pyproject declares
     assert MANIFEST["runtime"] == {"type": "python", "entrypoint": "porchlight"}
     assert re.search(r'^\[project\.scripts\]\nporchlight = "porchlight\.main:main"', PYPROJECT, re.M)
