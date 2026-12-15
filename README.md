@@ -24,12 +24,15 @@ read.
 |---|---|
 | `porchlight` (or `porch light`, `#porchlight`, `knock`, `knock knock`) | First time: one welcome message with the active channels. After that: the busiest channels of the last 7 days, the channels new in the last 3 days and any region scopes heard. |
 | `help` | What Porchlight is, how to ask, and how to add a channel name. |
-| `#name` (1 to 3 names) | Adds hashtag channel names. Every porch that has heard the channel says so; if none has, the nearest confirms the name was added. |
+| `#name` (1 to 3 names) | Adds hashtag channel names. One porch answers: the nearest that has heard the channel says so; if none has, the nearest confirms the name was added. |
 | `porchlight regions` | Region scopes heard in the last 72 hours. |
-| `porchlight region <name>` (or `scope`) | Suggests a region scope's name: every porch tests it against the scoped traffic it heard and remembers it. |
+| `porchlight region <name>` (or `scope`) | Suggests a region scope's name: every porch tests it against the scoped traffic it heard and remembers it; one answers. |
 | `porchlight 2/3` (or `2 of 3`) | Resends a part of a longer answer that got lost. |
 
-Porchlight never answers someone who hasn't asked, and it only ever posts in `#porchlight`. It answers only people
+Porchlight never answers someone who hasn't asked, and it only ever posts in `#porchlight`. Only the requests above
+get an answer: chat that mentions Porchlight, regions or scopes is conversation. One person gets at most 3 answers in
+10 minutes and 6 an hour, every kind together, so nobody (and no other bot) can use up a porch's posts, and two
+automated systems can never keep each other going. It answers only people
 within 4 repeater hops by default; the owner can choose 0, 2, 4, 6 or 8 (the most) on the porch
 page (0 = only people heard directly). Porchlight is limited to 30 posts an hour and is
 meant for discovery and sharing. An answer takes

@@ -139,6 +139,8 @@ def render() -> str:
     add("| Answer only people within | 4 hops | 0, 2, 4, 6 or 8 | farther or unknown: heard and recorded, no answer |")
     add("| Same ask from the same person | once a minute | no | |")
     add("| Names and region names sent in by one person | 10 an hour | no | |")
+    add("| Answers to one person, every kind together | 3 in 10 minutes, 6 an hour | no | past that: heard and learned, no "
+        "answer; a person or bot can't use up the porch, and two bots can't keep each other going |")
     add("| Announcements | off | on/off; 1 to 4 an hour (2), 1 to 12 a day (6) | inside the 30 an hour |")
     add("| Region scope | none (plain flood) | a region name | optional |")
     add("| Retries | none | no | a post that fails is not sent again |")
@@ -146,7 +148,9 @@ def render() -> str:
     add(f"A post is at most {pc.PACKET_TEXT} bytes of text including the node name (`{pc.NODE_NAME}: `), so at most "
         f"{pc.PACKET_TEXT - len(pc.NODE_NAME) - 2} bytes of message; that is one MeshCore channel message "
         "(GRP_TXT), encrypted payload at most 99 bytes. Several porches can hear the same ask: the nearest answers first "
-        "and the others hear it and stay quiet, so one ask gets one answer. Porches never answer each other.")
+        "and the others hear it and stay quiet, so one ask gets one answer. Porches never answer each other. Porchlight answers only requests: a knock, `help`, "
+        "`porchlight regions`, `porchlight region <name>`, or a message of only `#names`; anything else in "
+        "`#porchlight` is conversation.")
     add("")
 
     add("## 1. Welcome: the first knock from someone")
@@ -196,8 +200,8 @@ def render() -> str:
 
     add("## 4. Region scopes heard")
     add("")
-    add("**Trigger:** `porchlight regions` (or `scopes`), or a message in `#porchlight` that mentions regions or scopes; "
-        "at most one such answer every 2 minutes from this porch.")
+    add("**Trigger:** `porchlight regions` (or `porchlight scopes`). A message that only mentions regions or scopes is "
+        "conversation and gets no answer.")
     add("")
     r += block(answer(t, "regions", WHO))
     add("")
@@ -212,8 +216,9 @@ def render() -> str:
 
     add("## 5. Names sent in")
     add("")
-    add("**Trigger:** a message that is only one to three `#names`, or `porchlight add #name ...`. A porch that heard "
-        "traffic on the channel answers; if none did, the nearest confirms the name was added after 75 seconds.")
+    add("**Trigger:** a message that is only one to three `#names`, or `porchlight add #name ...`. One porch "
+        "answers: the nearest that heard traffic on the channel goes first; if none did, the nearest confirms the name was "
+        "added after 75 seconds. The other porches hear that answer and stay quiet.")
     add("")
     for label, res in (("Heard here", [{"name": "#tornadowatch", "result": "named", "total": 23}]),
                        ("Already known", [{"name": "#meshnet", "result": "known"}]),
@@ -231,9 +236,9 @@ def render() -> str:
     add("## 6. Region names sent in")
     add("")
     add("**Trigger:** `porchlight region <name>` or `porchlight scope <name>` (up to three names). Every porch that hears "
-        "it, at any distance, tests the name against the scoped packets it kept and remembers it; only one within its "
-        "hop limit answers. A porch that heard the region's traffic answers; if none did, the nearest confirms after 75 "
-        "seconds. The plural (`porchlight regions`) asks for the list instead.")
+        "it, at any distance, tests the name against the scoped packets it kept and remembers it; one porch within its "
+        "hop limit answers: the nearest that heard the region's traffic, or if none did, the nearest confirms after 75 "
+        "seconds. The others hear that answer and stay quiet. The plural (`porchlight regions`) asks for the list instead.")
     add("")
     for label, res in (("Matched traffic heard here", [{"name": "in-ind", "result": "matched", "count": 37}]),
                        ("Carried or known, heard lately", [{"name": "in", "result": "carried", "count": 412}]),

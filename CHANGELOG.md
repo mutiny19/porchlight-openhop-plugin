@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0 (in progress)
+
+Suggestions from the openHop team's review of 0.13.0, for a mesh with many porches and other automation on it.
+
+- **Answers only intentional requests.** A message that mentions regions or scopes, or talks about Porchlight
+  ("porchlight is great"), is conversation and gets no answer. Requests are a knock (`porchlight`, `knock`), `help`,
+  `porchlight regions`, `porchlight region <name>` and messages of only `#names`.
+- **One answer per name or region sent in.** When several porches hear it, the nearest that heard the channel's or
+  region's traffic answers and the others stay quiet (each porch still learns the names). Before, every porch that had
+  heard traffic answered with its own count.
+- **A limit per person.** Any one sender gets at most 3 answers in 10 minutes and 6 an hour, every kind together. Past
+  that, what they send is still heard and learned, just not answered, so one person or bot can't use up a porch's 30
+  posts an hour, and Porchlight and another bot can never keep each other going.
+
 ## 0.13.0
 
 Porchlight follows the new [openHop plugin catalogue policy](https://docs.openhop.dev/projects/openhop-repeater/plugin-catalogue-policy/):

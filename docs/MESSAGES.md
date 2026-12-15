@@ -11,11 +11,12 @@ Generated from the plugin's own code by `tools/messages.py`; do not edit by hand
 | Answer only people within | 4 hops | 0, 2, 4, 6 or 8 | farther or unknown: heard and recorded, no answer |
 | Same ask from the same person | once a minute | no | |
 | Names and region names sent in by one person | 10 an hour | no | |
+| Answers to one person, every kind together | 3 in 10 minutes, 6 an hour | no | past that: heard and learned, no answer; a person or bot can't use up the porch, and two bots can't keep each other going |
 | Announcements | off | on/off; 1 to 4 an hour (2), 1 to 12 a day (6) | inside the 30 an hour |
 | Region scope | none (plain flood) | a region name | optional |
 | Retries | none | no | a post that fails is not sent again |
 
-A post is at most 91 bytes of text including the node name (`Porchlight: `), so at most 79 bytes of message; that is one MeshCore channel message (GRP_TXT), encrypted payload at most 99 bytes. Several porches can hear the same ask: the nearest answers first and the others hear it and stay quiet, so one ask gets one answer. Porches never answer each other.
+A post is at most 91 bytes of text including the node name (`Porchlight: `), so at most 79 bytes of message; that is one MeshCore channel message (GRP_TXT), encrypted payload at most 99 bytes. Several porches can hear the same ask: the nearest answers first and the others hear it and stay quiet, so one ask gets one answer. Porches never answer each other. Porchlight answers only requests: a knock, `help`, `porchlight regions`, `porchlight region <name>`, or a message of only `#names`; anything else in `#porchlight` is conversation.
 
 ## 1. Welcome: the first knock from someone
 
@@ -101,7 +102,7 @@ Porchlight: 3/3 Send porchlight or knock to list them. Post #name to add one …
 
 ## 4. Region scopes heard
 
-**Trigger:** `porchlight regions` (or `scopes`), or a message in `#porchlight` that mentions regions or scopes; at most one such answer every 2 minutes from this porch.
+**Trigger:** `porchlight regions` (or `porchlight scopes`). A message that only mentions regions or scopes is conversation and gets no answer.
 
 ```
 Porchlight: @[Visitor] 1/2 Top regions 72h: in 412, in-ind 96 (+7 unknown)
@@ -125,7 +126,7 @@ Porchlight: @[Visitor] No region-scoped traffic heard here in 72h
 
 ## 5. Names sent in
 
-**Trigger:** a message that is only one to three `#names`, or `porchlight add #name ...`. A porch that heard traffic on the channel answers; if none did, the nearest confirms the name was added after 75 seconds.
+**Trigger:** a message that is only one to three `#names`, or `porchlight add #name ...`. One porch answers: the nearest that heard traffic on the channel goes first; if none did, the nearest confirms the name was added after 75 seconds. The other porches hear that answer and stay quiet.
 
 Heard here:
 ```
@@ -162,7 +163,7 @@ Porchlight: 3/3 #x01aaaaaaaaaaaaaaaaaaaaaaaaaaaa (99999 msgs here) …
 
 ## 6. Region names sent in
 
-**Trigger:** `porchlight region <name>` or `porchlight scope <name>` (up to three names). Every porch that hears it, at any distance, tests the name against the scoped packets it kept and remembers it; only one within its hop limit answers. A porch that heard the region's traffic answers; if none did, the nearest confirms after 75 seconds. The plural (`porchlight regions`) asks for the list instead.
+**Trigger:** `porchlight region <name>` or `porchlight scope <name>` (up to three names). Every porch that hears it, at any distance, tests the name against the scoped packets it kept and remembers it; one porch within its hop limit answers: the nearest that heard the region's traffic, or if none did, the nearest confirms after 75 seconds. The others hear that answer and stay quiet. The plural (`porchlight regions`) asks for the list instead.
 
 Matched traffic heard here:
 ```
