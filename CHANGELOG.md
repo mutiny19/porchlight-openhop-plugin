@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0-dev.1
+## 0.14.0-dev.3
 
 Suggestions from the openHop team's review of 0.13.0, for a mesh with many porches and other automation on it.
 
@@ -25,8 +25,8 @@ Suggestions from the openHop team's review of 0.13.0, for a mesh with many porch
   and pointers to open code that does this well are welcome.
 - **No bot-to-bot loops.** A sender that fires requests at Porchlight's posts within 4 seconds, twice in an hour, isn't
   answered for a day. Always on, whatever the Bot traffic setting.
-- **Holds back on a busy mesh.** From openHop's packet log: 12 or more packets heard in a minute, or 2 transmissions in
-  2 minutes that found the channel busy. While busy, announcements wait, answers take at most 2 posts with wider gaps,
+- **Holds back on a busy mesh.** From openHop's packet log: 12 or more packets heard in a minute (a quiet repeater hears
+  2 or so). While busy, announcements wait, answers take at most 2 posts with wider gaps,
   and a post that finds no quiet moment is dropped rather than sent into the crowd. The porch page sees the measure.
 
 ## 0.13.0

@@ -350,8 +350,9 @@ class Porch:
 
     def air(self, max_age: float = 10.0) -> dict:
         """How busy the mesh is right now, from openHop's packet log (at most one read per max_age seconds): packets
-        heard in the last minute, and this repeater's transmissions in the last 2 minutes that found the channel busy
-        (listen-before-talk). busy = either is past the owner's limits (busy_heard_per_min, busy_lbt_per_2min).
+        heard in the last minute (busy = at least busy_heard_per_min). This repeater's transmissions in the last 2 minutes that
+        found the channel busy (listen-before-talk) are shown but don't decide: on a real repeater (Dec 2026) every one of
+        492 transmissions in 45 hours was marked busy, so that count only says the repeater sent something.
         A quiet repeater hears a few packets a minute (one measured in Dec 2026: median 2, 90% of minutes
         under 8, busiest 17), so 12 a minute is a real crowd. When the log can't be read, the last answer stands."""
         now = time.time()
@@ -364,7 +365,7 @@ class Porch:
             return self._air
         heard = sum(1 for p in pkts if p.get("rssi") and now - (p.get("timestamp") or 0) <= 60)
         lbt = sum(1 for p in pkts if p.get("lbt_channel_busy") and now - (p.get("timestamp") or 0) <= 120)
-        busy = heard >= int(self.cfg.get("busy_heard_per_min", 12)) or lbt >= int(self.cfg.get("busy_lbt_per_2min", 2))
+        busy = heard >= int(self.cfg.get("busy_heard_per_min", 12))
         if busy != self._air.get("busy"):
             log.info("porch: the mesh is %s (%d packets heard in the last minute, %d busy-channel transmissions in 2)",
                      "busy: holding back" if busy else "calm again", heard, lbt)

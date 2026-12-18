@@ -169,8 +169,8 @@ def porch_with(tmp_path, api, **cfg):
     return p
 
 
-@pytest.mark.parametrize("heard,lbt,busy", [(2, 0, False), (11, 1, False), (12, 0, True), (0, 2, True), (17, 3, True)])
-def test_busy_is_packets_heard_in_a_minute_or_busy_channel_transmissions(tmp_path, heard, lbt, busy):
+@pytest.mark.parametrize("heard,lbt,busy", [(2, 0, False), (11, 1, False), (12, 0, True), (0, 2, False), (2, 30, False), (17, 3, True)])
+def test_busy_is_packets_heard_in_a_minute_not_busy_channel_transmissions(tmp_path, heard, lbt, busy):
     assert porch_with(tmp_path, Air(heard, lbt)).busy() is busy
 
 
