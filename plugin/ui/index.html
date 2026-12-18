@@ -139,6 +139,8 @@ dialog form > * { min-width: 0; }
 label.field select { font: inherit; padding: 8px; border-radius: 8px; }
 .porch-note { margin: 0; min-height: 1.2em; color: var(--ink-3); font-size: 13px; text-align: right; }
 .porch-note.bad { color: var(--danger); }
+.setting p.scope-note { grid-column: 1 / -1; margin: 2px 0 0; color: var(--danger); font-size: 13px; }
+.setting p.scope-note:empty { display: none; }
 .steps { margin: 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 13.5px; color: var(--ink-2); }
 .steps li::before { content: "✓ "; color: var(--public); }
 .steps li.bad { color: var(--danger); }
@@ -284,10 +286,14 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
       <div class="setting">
         <span class="name"><label for="p-scope">Region scope</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-scope" aria-label="About region scope">i</button></span>
         <input id="p-scope" spellcheck="false" autocomplete="off" placeholder="None">
+        <p class="scope-note" id="p-scope-note" role="status"></p>
         <p class="hint" id="h-p-scope" hidden>Empty by default, so every repeater relays Porchlight's posts. Fill in a region name (like <code>in</code>) only if
         your mesh uses region scopes: then only repeaters carrying that region relay them. <strong>Caution:</strong> a scope
         can keep answers from reaching the people Porchlight is for, newcomers and travellers who don't know the local
-        scopes yet. Porchlight shares the scopes it hears (<code>porchlight regions</code>), which helps people learn them.</p>
+        scopes yet. Porchlight shares the scopes it hears (<code>porchlight regions</code>), which helps people learn them.
+        Needs openHop Repeater 1.1.5 or newer (1.1.4 would send the posts unscoped). A name that isn't a region, or a
+        Repeater too old for regions, stops all of Porchlight's posts until it's fixed or cleared, so posts never go out
+        unscoped without you knowing.</p>
       </div>
     </div>
     <p class="porch-note" id="porch-note" role="status"></p>
@@ -772,10 +778,15 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     if (!$("porch").open) return;
     const st = $("porch-state");
     const air = p.air || {};
-    st.textContent = p.lit ? `Lit near ${p.area}${p.lit_at ? ", since " + ago(p.lit_at) : ""}` +
-      (air.busy ? ` · the mesh is busy (${air.heard_1m} packets in the last minute): holding back` : "")
+    st.textContent = p.lit ? (p.scope_problem ? `Lit near ${p.area}, but sending nothing: ${p.scope_problem}`
+      : `Lit near ${p.area}${p.lit_at ? ", since " + ago(p.lit_at) : ""}` +
+      (air.busy ? ` · the mesh is busy (${air.heard_1m} packets in the last minute): holding back` : ""))
       : `Dark: ${p.reason || "not lit yet"}`;
-    st.className = "porch-state" + (p.lit ? "" : " dark");
+    st.className = "porch-state" + (p.lit && !p.scope_problem ? "" : " dark");
+    // Region scope on a Repeater too old for it: locked while empty, left editable when set so it can be cleared
+    const rv = repeaterVersion || p.repeater_version, old = rv && tooOld(rv), sc = $("p-scope");
+    sc.disabled = Boolean(old && !sc.value.trim());
+    $("p-scope-note").textContent = old ? `Needs openHop Repeater 1.1.5 or newer (this one is ${rv}): update openHop to use Region scope.` : "";
     $("porch-steps").replaceChildren(...(p.steps || []).map((x) => el("li", x.ok ? "" : x.token_refused ? "handover" : "bad", x.text)));
     // the backend finished the request this page sent: drop "Lighting…" / "Turning off…"
     if (pendingRequest && p.done_request === pendingRequest.id && pendingRequest.action !== "remove") {
@@ -788,6 +799,7 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     $("p-area").placeholder = p.auto_area ? `Looked up: ${p.auto_area}` : "Looked up from the repeater's location";
   }
   let pendingRequest = null;
+  let repeaterVersion = null;  // openHop's version, read when the porch page opens (Region scope needs 1.1.5)
   // <porch-form>
   const clamp = (v, lo, hi, d) => { const n = parseInt(v, 10); return Number.isFinite(n) ? Math.max(lo, Math.min(hi, n)) : d; };
   // "Weather Bot, EchoBot" -> ["Weather Bot", "EchoBot"]: names as they appear on the mesh, no duplicates, at most 50
@@ -819,11 +831,36 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     $("p-max-parts").value = String(clamp(cur.max_parts_per_answer, 1, 4, 3));
     $("p-announce").checked = cur.announce === true;  // off by default (catalogue policy)
   }
+  // Why a Region scope can't be honoured, or "" when it can. The same rules as scope_problem() in porch.py:
+  // blank is always fine; otherwise a region name, on Repeater 1.1.5 or newer (1.1.5.dev0 counts as 1.1.5).
+  const SCOPE_MIN = [1, 1, 5];
+  function release(v) { const m = /^\s*v?(\d+)\.(\d+)\.(\d+)/.exec(String(v || "")); return m ? m.slice(1).map(Number) : null; }
+  function tooOld(v) {
+    const r = release(v); if (!r) return true;
+    for (let i = 0; i < 3; i++) if (r[i] !== SCOPE_MIN[i]) return r[i] < SCOPE_MIN[i];
+    return false;
+  }
+  function scopeError(scope, version) {
+    const name = String(scope || "").trim().replace(/^#+/, "");
+    if (!name) return "";
+    if (!/^[A-Za-z0-9_-]{1,30}$/.test(name))
+      return `Region scope "${name.slice(0, 30)}" isn't a region name: use letters, numbers, - and _ (up to 30 characters), or leave it empty.`;
+    if (tooOld(version))
+      return `Region scope needs openHop Repeater 1.1.5 or newer (this one is ${version || "unknown"}). Update openHop to use it, or leave it empty.`;
+    return "";
+  }
   // </porch-form>
   $("porch-save").onclick = async () => {
     const note = $("porch-note"); note.classList.remove("bad"); note.textContent = "";
     try {
       const next = { ...(await readSettings()), ...porchFields() };
+      if (next.region_scope) {  // checked against openHop's version now, not one the backend read earlier
+        let version = repeaterVersion || (data && data.porch && data.porch.repeater_version) || null;
+        try { version = String((await api("/api/stats") || {}).version || "") || version; }
+        catch (e) { if (e.signin) throw e; }
+        const bad = scopeError(next.region_scope, version);
+        if (bad) throw new Error(bad);
+      }
       await saveSettings(next); fillPorchFields(next);  // show what was saved (a count below 3 is saved as 3)
       note.textContent = "Saved. Used from the next answer on.";
     }
@@ -855,6 +892,8 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     try {
       const cur = await readSettings();
       fillPorchFields(cur);
+      try { repeaterVersion = String((await api("/api/stats") || {}).version || "") || repeaterVersion; }
+      catch (e) { if (e.signin) throw e; }
       $("porch-note").textContent = "";
       $("porch").showModal(); renderPorch();
     } catch (e) { setStatus(e.signin ? "Not signed in" : `Can't load settings: ${e.message}`, true); }

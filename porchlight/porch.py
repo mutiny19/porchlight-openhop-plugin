@@ -91,6 +91,33 @@ def area_name(lat: float, lon: float) -> str:
 SCOPE_RE = re.compile(r"^[A-Za-z0-9_-]{1,30}$")
 
 
+SCOPE_MIN_REPEATER = (1, 1, 5)  # Repeater 1.1.4 accepts flood_scope_key but sends the post unscoped
+
+
+def release(version) -> tuple | None:
+    """(1, 1, 5) for "1.1.5", "1.1.5.dev0" or "v1.1.5rc1": only the release numbers count, so a development build of
+    1.1.5 counts as 1.1.5. None when there is no version or it can't be read."""
+    m = re.match(r"\s*v?(\d+)\.(\d+)\.(\d+)", str(version or ""))
+    return tuple(int(x) for x in m.groups()) if m else None
+
+
+def scope_problem(name, repeater_version) -> str | None:
+    """Why a region_scope setting can't be honoured, or None when it can: blank (posts reach every repeater) or a
+    valid region on a Repeater that sends scoped posts. Porchlight sends nothing while there is a problem, so an owner
+    who chose a region never has posts go out unscoped without knowing."""
+    name = str(name or "").strip().lstrip("#")
+    if not name:
+        return None
+    if not SCOPE_RE.match(name):
+        return (f"Region scope '{name[:30]}' isn't a region name (letters, numbers, - and _, up to 30 characters): "
+                "correct it or clear it. Porchlight sends nothing until then")
+    rel = release(repeater_version)
+    if rel is None or rel < SCOPE_MIN_REPEATER:
+        return (f"Region scope needs openHop Repeater 1.1.5 or newer (this one is {repeater_version or 'unknown'}): "
+                "update openHop, or clear Region scope. Porchlight sends nothing until then")
+    return None
+
+
 def scope_key(name) -> str | None:
     """The flood scope key for an owner's region_scope setting ("in" or "#in"): sha256("#name")[:16], the same
     region key openHop stores. None (a plain flood that reaches every repeater) when empty or not a region name."""
@@ -124,6 +151,7 @@ class Porch:
         self.last_check = 0.0
         self.last_post = 0.0  # when we last transmitted; quiet_air waits for this too
         self._air = {"heard_1m": 0, "lbt_busy_2m": 0, "busy": False, "at": 0.0}  # how busy the mesh is (air())
+        self._rv: tuple = (None, 0.0)  # (openHop Repeater version, when read): repeater_version()
 
     # ---- state ----
     def _save(self) -> None:
@@ -146,8 +174,10 @@ class Porch:
         return str(self.cfg.get("area") or "").strip() or self.s.get("area", "")
 
     def view(self) -> dict:
+        problem = self.scope_problem()  # first: it may read openHop's version, shown below
         return {k: self.s.get(k) for k in ("lit", "reason", "area", "auto_area", "lat", "lon", "port", "lit_at", "steps", "done_request",
-                                          "remove_pending", "remove_cleared_at")} | {"area": self.area, "air": {
+                                          "remove_pending", "remove_cleared_at")} | {
+            "area": self.area, "repeater_version": self._rv[0], "scope_problem": problem, "air": {
             k: self._air.get(k) for k in ("heard_1m", "lbt_busy_2m", "busy", "at")}}
 
     def go_dark(self, reason: str) -> None:
@@ -171,7 +201,9 @@ class Porch:
         try:
             if not self.api or not self.api.token:
                 raise PorchError("Add an openHop API token first")
-            cfg = (self.api.call("GET", "/api/stats") or {}).get("config") or {}
+            stats = self.api.call("GET", "/api/stats") or {}
+            self._rv = (str(stats.get("version") or "") or None, time.time())
+            cfg = stats.get("config") or {}
             rep = cfg.get("repeater") or {}
             lat, lon = float(rep.get("latitude") or 0), float(rep.get("longitude") or 0)
             if lat or lon:
@@ -200,6 +232,9 @@ class Porch:
             step(f"{CHANNEL} set in channel slot {SLOT}")
             self.s.update(lit=True, reason="Lit", lit_at=time.time(), port=port)
             step(f"Porchlight is lit near {self.area}")
+            problem = self.scope_problem()
+            if problem:
+                step(problem, ok=False)
         except Exception as e:
             step(str(e), ok=False)
             self.s.update(lit=False, reason=str(e))
@@ -215,6 +250,39 @@ class Porch:
                 fc.set_path_hash_mode(mode)
         except Exception as e:
             log.warning("couldn't match the repeater's path hash mode: %s", e)
+
+    def repeater_version(self, max_age: float = 600.0) -> str | None:
+        """openHop Repeater's version from /api/stats, read at most every max_age seconds (an update restarts openHop,
+        so a new version shows within max_age). A failed read keeps the last version known and tries again in a minute."""
+        v, at = self._rv
+        if self.api is None or time.time() - at < max_age:
+            return v
+        try:
+            v = str((self.api.call("GET", "/api/stats") or {}).get("version") or "") or None
+            self._rv = (v, time.time())
+        except Exception as e:
+            log.warning("couldn't read openHop's version: %s", e)
+            self._rv = (v, time.time() - max_age + 60)
+        return v
+
+    def scope_problem(self) -> str | None:
+        """Why the owner's Region scope can't be honoured right now (scope_problem()), or None. openHop is only asked
+        for its version when a region is set."""
+        name = self.cfg.get("region_scope")
+        if not str(name or "").strip().lstrip("#"):
+            return None
+        return scope_problem(name, self.repeater_version())
+
+    def _scope_blocks(self, text: str) -> bool:
+        """True (and the reason logged once and kept for the page) when the Region scope setting stops all sending."""
+        problem = self.scope_problem()
+        if problem and self.s.get("scope_problem") != problem:
+            log.warning("porch: not sending, %s", problem)
+        if problem != self.s.get("scope_problem"):
+            self.s["scope_problem"] = problem
+        if problem:
+            log.info("porch: Region scope problem, dropping %r", text[:40])
+        return bool(problem)
 
     def running(self) -> bool:
         """openHop knows our companion by name, which is how posts are sent. A companion openHop saved but couldn't
@@ -417,6 +485,8 @@ class Porch:
         if len(text.encode("utf-8")) > self.budget():  # a safety net only: the speaker packs answers to fit
             log.warning("porch: %r is longer than one packet; cutting it", text[:40])
             text = text.encode("utf-8")[:self.budget() - 3].decode("utf-8", "ignore") + "..."
+        if self._scope_blocks(text):  # before any waiting: nothing goes out until the owner fixes or clears it
+            return False
         with self.send_lock:
             now = time.time()
             self.sent = [(t, x) for t, x in self.sent if now - t < 3600]
@@ -442,6 +512,8 @@ class Porch:
             with self.gate:
                 if not self.lit or self.dark_gen != gen:  # turned off during the quiet wait or the slot read
                     log.info("porch: turned off before sending, dropping %r", text[:40])
+                    return False
+                if self._scope_blocks(text):  # the setting changed during the quiet wait
                     return False
                 try:
                     body = {"channel_idx": SLOT, "text": text, "companion_name": IDENTITY}

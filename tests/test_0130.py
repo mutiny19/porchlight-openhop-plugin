@@ -273,19 +273,24 @@ from porchlight import porch as pc  # noqa: E402
 class Recorder:
     token = "t"
 
-    def __init__(self):
-        self.bodies = []
+    def __init__(self, version="1.1.5"):
+        self.bodies, self.version, self.stats_reads = [], version, 0
 
     def call(self, method, path, body=None, **q):
         if path == "/api/companion/send_channel_message":
             self.bodies.append(dict(body))
             return {"sent": True}
+        if path == "/api/stats":
+            self.stats_reads += 1
+            if self.version is Exception:
+                raise OSError("openHop is restarting")
+            return {"version": self.version}
         return {}
 
 
-def scoped_porch(tmp_path, **cfg):
+def scoped_porch(tmp_path, version="1.1.5", **cfg):
     p = pc.Porch(tmp_path)
-    p.configure({"max_posts_per_hour": 30, **cfg}, Recorder())
+    p.configure({"max_posts_per_hour": 30, **cfg}, Recorder(version))
     p.s.update(lit=True, port=5060)
     p.quiet_air = lambda *a, **k: None
     p.check = lambda: True
@@ -299,17 +304,69 @@ def test_posts_are_unscoped_by_default(tmp_path):
 
 
 @pytest.mark.parametrize("setting", ["in", "#in", " in "])
-def test_a_region_scope_goes_with_every_post(tmp_path, setting):
+@pytest.mark.parametrize("version", ["1.1.5", "1.1.5.dev0", "1.2.0", "2.0.0"])
+def test_a_region_scope_goes_with_every_post(tmp_path, setting, version):
     import hashlib
-    p = scoped_porch(tmp_path, region_scope=setting)
+    p = scoped_porch(tmp_path, version, region_scope=setting)
     assert p.say("hello")
     assert p.api.bodies[0]["flood_scope_key"] == hashlib.sha256(b"#in").digest()[:16].hex()
+    assert p.view()["scope_problem"] is None
 
 
-@pytest.mark.parametrize("setting", ["", "   ", "not a region!", "x" * 40, None])
-def test_an_empty_or_odd_scope_sends_a_plain_flood(tmp_path, setting):
-    p = scoped_porch(tmp_path, region_scope=setting)
+def test_the_page_data_shows_the_version_it_checked(tmp_path):
+    p = scoped_porch(tmp_path, "1.1.5.dev0", region_scope="in")
+    v = p.view()
+    assert (v["repeater_version"], v["scope_problem"]) == ("1.1.5.dev0", None)
+
+
+@pytest.mark.parametrize("setting", ["", "   ", "#", None])
+@pytest.mark.parametrize("version", ["1.1.4", "1.1.5", None])
+def test_a_blank_scope_sends_a_plain_flood_on_any_repeater(tmp_path, setting, version):
+    p = scoped_porch(tmp_path, version, region_scope=setting)
     assert p.say("hello") and "flood_scope_key" not in p.api.bodies[0]
+    assert p.view()["scope_problem"] is None
+    assert p.api.stats_reads == 0  # openHop isn't asked for its version when no region is set
+
+
+@pytest.mark.parametrize("setting", ["east!", "not a region", "x" * 31, "in/out", "é"])
+@pytest.mark.parametrize("version", ["1.1.4", "1.1.5"])
+def test_an_invalid_scope_sends_nothing(tmp_path, setting, version):
+    p = scoped_porch(tmp_path, version, region_scope=setting)
+    assert p.say("hello") is False and p.api.bodies == []
+    assert "isn't a region name" in p.view()["scope_problem"]
+
+
+@pytest.mark.parametrize("version", ["1.1.4", "1.1.3", "1.0.9", "", None, "dev", Exception])
+def test_a_valid_scope_on_an_older_or_unknown_repeater_sends_nothing(tmp_path, version):
+    p = scoped_porch(tmp_path, version, region_scope="in")
+    assert p.say("hello") is False and p.api.bodies == []
+    problem = p.view()["scope_problem"]
+    assert "1.1.5 or newer" in problem and "update openHop" in problem
+
+
+def test_clearing_the_scope_or_updating_openhop_resumes_posts(tmp_path):
+    p = scoped_porch(tmp_path, "1.1.4", region_scope="in")
+    assert p.say("hello") is False and p.api.bodies == []
+    p.cfg["region_scope"] = ""                      # the owner clears it
+    assert p.say("hello") and "flood_scope_key" not in p.api.bodies[-1]
+    p.cfg["region_scope"] = "in"
+    assert p.say("hello") is False
+    p.api.version = "1.1.5"                         # the owner updates openHop: seen within repeater_version's max_age
+    p._rv = (p._rv[0], 0.0)
+    assert p.say("hello") and p.api.bodies[-1]["flood_scope_key"] == pc.scope_key("in")
+
+
+def test_the_version_is_read_at_most_every_ten_minutes(tmp_path):
+    p = scoped_porch(tmp_path, "1.1.5", region_scope="in")
+    for _ in range(5):
+        assert p.say("hello")
+    assert p.api.stats_reads == 1
+
+
+@pytest.mark.parametrize("version,old", [("1.1.4", True), ("1.1.5", False), ("1.1.5.dev0", False), ("v1.1.6", False),
+                                         ("1.10.0", False), ("0.9.9", True), (None, True), ("x", True)])
+def test_release_reads_only_the_release_numbers(version, old):
+    assert (pc.release(version) is None or pc.release(version) < pc.SCOPE_MIN_REPEATER) is old
 
 
 # ---- the porch page's form: what Save writes and what the page shows, run in node ----
@@ -454,3 +511,28 @@ def test_bot_traffic_choice_round_trips_and_defaults_to_exclude():
     assert out["shown"]["p-bot-traffic"] == "exclude" and out["saved"]["detect_bots"] is True
     out = form({"detect_bots": False})
     assert out["shown"]["p-bot-traffic"] == "include" and out["saved"]["detect_bots"] is False
+
+
+SCOPE_HARNESS = r"""
+const $ = () => ({});
+BLOCK
+const cases = JSON.parse(process.argv[process.argv.length - 1]);
+console.log(JSON.stringify(cases.map(([s, v]) => scopeError(s, v))));
+"""
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_the_page_refuses_to_save_a_scope_the_backend_would_refuse():
+    page = (ROOT / "plugin" / "ui" / "index.html").read_text()
+    block = page[page.index("// <porch-form>"):page.index("// </porch-form>")]
+    cases = [[s, v] for s in ["", "  ", "#", "in", "#in", "east!", "x" * 31, "in/out"]
+             for v in ["1.1.4", "1.1.5", "1.1.5.dev0", "1.2.0", None, "x"]]
+    out = subprocess.run(["node", "-e", SCOPE_HARNESS.replace("BLOCK", block), "--", json.dumps(cases)],
+                         capture_output=True, text=True, check=True).stdout
+    for (s, v), err in zip(cases, json.loads(out)):
+        py = pc.scope_problem(s, v)
+        assert bool(err) == bool(py), (s, v, err, py)  # the page and the backend agree on every case
+        if py and "isn't a region name" in py:
+            assert "isn't a region name" in err
+        elif py:
+            assert "1.1.5 or newer" in err

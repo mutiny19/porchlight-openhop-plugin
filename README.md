@@ -27,7 +27,7 @@ answers short and holds back when the mesh is busy. What it shows is what is rea
 
 ## Install it from openHop
 
-You need an **openHop Repeater 1.1.4 or newer** and its dashboard login. Porchlight is listed in the
+You need an **openHop Repeater 1.1.4 or newer** (1.1.5 or newer to use Region scope) and its dashboard login. Porchlight is listed in the
 [openHop plugin catalogue](https://github.com/openhop-dev/openhop-plugin-catalogue), and that is the way to install it:
 
 1. In the openHop dashboard, open **Plugins** and find **Porchlight** in the catalogue.
@@ -104,6 +104,11 @@ trigger and size, generated from the code.
   scopes can set one on the porch page. Use it with care: a scope can keep answers from newcomers and travellers who
   don't know the local scopes yet, the people Porchlight is for. Porchlight shares the scopes it hears
   (`porchlight regions`), which helps people learn them.
+  Region scope needs **openHop Repeater 1.1.5 or newer**: Repeater 1.1.4 accepts a scope but sends the post to every
+  repeater anyway. On 1.1.4 the setting is locked, and the porch page asks you to update openHop to use it. If a
+  region is set that can't be honoured (a name that isn't a region, or a Repeater too old for regions), Porchlight
+  sends nothing, and the porch page says why, until you fix or clear it: posts never go out unscoped without you
+  knowing. Empty always works, on any Repeater.
 
 ### Busiest channels and bots
 
@@ -219,7 +224,8 @@ Everything is on the plugin page, stored in `config.json`:
 
 ## Requirements
 
-- openHop Repeater **1.1.4 or newer**, on any hardware openHop runs on (developed on a Raspberry Pi 4).
+- openHop Repeater **1.1.4 or newer**, on any hardware openHop runs on (developed on a Raspberry Pi 4). Region scope
+  needs **1.1.5 or newer**.
 - Python 3.9 or newer on the repeater. openHop installs Porchlight's one dependency, `pycryptodome`, into the plugin's
   own environment, so the repeater needs internet access while installing.
 - The repeater's location set in openHop, for the area name, or type the area by hand.

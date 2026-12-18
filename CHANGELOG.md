@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.14.1
+
+Region scope fixes from the openHop team's review of 0.14.0. Both also affected 0.13.0: an owner could set a region
+and have posts go out unscoped, reaching every repeater, without any warning.
+
+- **Region scope needs openHop Repeater 1.1.5 or newer.** Repeater 1.1.4 accepts a scope but sends the post
+  unscoped. Porchlight now reads the Repeater's version: on 1.1.4 the Region scope field is locked with a note to
+  update openHop, Save refuses a region, and a region already set stops all posts until openHop is updated or the
+  field is cleared. An unknown version counts as too old. Without a region, Porchlight works on 1.1.4 as before.
+- **A region that isn't a region name is refused.** Save shows a clear error for a name like `east!` instead of
+  saving it. One already saved stops all posts, and the porch page says why, until it is corrected or cleared. Before,
+  it was treated as empty and posts went to every repeater.
+- **Empty still means every repeater**, on any Repeater version.
+- Tests for blank, valid and invalid regions on Repeater 1.1.4, 1.1.5 and unknown versions, and that the porch page
+  and the backend agree on every case.
+
 ## 0.14.0
 
 Suggestions from the openHop team's review of 0.13.0, for a mesh with many porches and other automation on it.

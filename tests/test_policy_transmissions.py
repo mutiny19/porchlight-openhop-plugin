@@ -27,8 +27,8 @@ class Companion:
     """openHop's API as the porch sees it. Every send is recorded; fail=True makes delivery fail."""
     token = "t"
 
-    def __init__(self, fail=False):
-        self.sent, self.attempts, self.fail = [], 0, fail
+    def __init__(self, fail=False, version="1.1.5"):
+        self.sent, self.attempts, self.fail, self.version = [], 0, fail, version
         self.lock = threading.Lock()
 
     def call(self, method, path, body=None, **q):
@@ -39,6 +39,8 @@ class Companion:
                     raise OSError("companion unreachable")
                 self.sent.append(dict(body))
             return {"sent": True}
+        if path == "/api/stats":
+            return {"version": self.version}
         return {}
 
 
@@ -90,6 +92,26 @@ def test_with_a_region_scope_every_send_carries_it(tmp_path):
     knock(s, "Visitor")
     settle(api)
     assert api.sent and all(b.get("flood_scope_key") == pc.scope_key("in") for b in api.sent)
+
+
+def test_a_region_scope_on_repeater_114_sends_nothing(tmp_path):
+    # Repeater 1.1.4 accepts flood_scope_key but sends the post unscoped: an owner's region must never be ignored
+    s, porch, api = setup(tmp_path)
+    api.version = "1.1.4"
+    porch.cfg["region_scope"] = "in"
+    knock(s, "Visitor")
+    settle(api)
+    assert api.attempts == 0 and api.sent == []
+    assert "1.1.5" in porch.view()["scope_problem"]
+
+
+def test_an_invalid_region_scope_sends_nothing(tmp_path):
+    s, porch, api = setup(tmp_path)
+    porch.cfg["region_scope"] = "east!"
+    knock(s, "Visitor")
+    settle(api)
+    assert api.attempts == 0 and api.sent == []
+    assert "east!" in porch.view()["scope_problem"]
 
 
 # 2. Simultaneous sends across users, sustained for a full rate-limit window
