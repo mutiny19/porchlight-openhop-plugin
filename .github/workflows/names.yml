@@ -62,6 +62,8 @@ jobs:
           if [ "${{ inputs.first_run }}" = "true" ]; then args+=(--first-run); fi
           if [ -f guesses.txt.gz ]; then args+=(--guesses guesses.txt.gz); fi
           python tools/build_index.py "${args[@]}"
+      - name: Add the site's front page and notes for AI agents
+        run: cp pages/index.html pages/llms.txt site/
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site
