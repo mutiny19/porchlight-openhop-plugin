@@ -41,6 +41,7 @@
         "#wardriving"
       ],
       "ignore_names": [],
+      "detect_bots": true,
       "quiet_days": 7,
       "newest_days": 3,
       "greet_days": 180,

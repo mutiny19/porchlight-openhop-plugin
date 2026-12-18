@@ -138,7 +138,7 @@ def test_a_bot_that_keeps_asking_gets_at_most_3_answers(tmp_path):
     s = make(tmp_path)
     asks = ["porchlight", "help", "porchlight regions", "knock", "porchlight 1 of 2", "#a1", "#b2", "porchlight scopes",
             "knock knock", "#c3 #d4"]
-    got = sum(answered(s, "EchoBot", a) for a in asks)
+    got = sum(answered(s, "Relay7", a) for a in asks)  # automation no detection rule spots (bots.py)
     assert got == 3
 
 

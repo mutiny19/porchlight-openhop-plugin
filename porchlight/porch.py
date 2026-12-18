@@ -118,6 +118,7 @@ class Porch:
         self.sent: list = [(float(t), str(x)) for t, x in self.s.get("sent") or [] if now - float(t) < 3600]
         self.last_check = 0.0
         self.last_post = 0.0  # when we last transmitted; quiet_air waits for this too
+        self._air = {"heard_1m": 0, "lbt_busy_2m": 0, "busy": False, "at": 0.0}  # how busy the mesh is (air())
 
     # ---- state ----
     def _save(self) -> None:
@@ -141,7 +142,8 @@ class Porch:
 
     def view(self) -> dict:
         return {k: self.s.get(k) for k in ("lit", "reason", "area", "auto_area", "lat", "lon", "port", "lit_at", "steps", "done_request",
-                                          "remove_pending", "remove_cleared_at")} | {"area": self.area}
+                                          "remove_pending", "remove_cleared_at")} | {"area": self.area, "air": {
+            k: self._air.get(k) for k in ("heard_1m", "lbt_busy_2m", "busy", "at")}}
 
     def go_dark(self, reason: str) -> None:
         with self.gate:  # waits for a send already at the API to return; every later one sees the new generation
@@ -346,20 +348,55 @@ class Porch:
     def budget(self, tag: str = "") -> int:
         return PACKET_TEXT - len(NODE_NAME.encode()) - 2 - len(tag.encode("utf-8"))
 
-    def quiet_air(self, quiet_s: float, max_s: float) -> None:
+    def air(self, max_age: float = 10.0) -> dict:
+        """How busy the mesh is right now, from openHop's packet log (at most one read per max_age seconds): packets
+        heard in the last minute, and this repeater's transmissions in the last 2 minutes that found the channel busy
+        (listen-before-talk). busy = either is past the owner's limits (busy_heard_per_min, busy_lbt_per_2min).
+        A quiet repeater hears a few packets a minute (one measured in Dec 2026: median 2, 90% of minutes
+        under 8, busiest 17), so 12 a minute is a real crowd. When the log can't be read, the last answer stands."""
+        now = time.time()
+        if now - self._air.get("at", 0) < max_age:
+            return self._air
+        try:
+            pkts = self.api.call("GET", "/api/recent_packets", limit=100) or []
+        except Exception:
+            self._air["at"] = now
+            return self._air
+        heard = sum(1 for p in pkts if p.get("rssi") and now - (p.get("timestamp") or 0) <= 60)
+        lbt = sum(1 for p in pkts if p.get("lbt_channel_busy") and now - (p.get("timestamp") or 0) <= 120)
+        busy = heard >= int(self.cfg.get("busy_heard_per_min", 12)) or lbt >= int(self.cfg.get("busy_lbt_per_2min", 2))
+        if busy != self._air.get("busy"):
+            log.info("porch: the mesh is %s (%d packets heard in the last minute, %d busy-channel transmissions in 2)",
+                     "busy: holding back" if busy else "calm again", heard, lbt)
+        self._air = {"heard_1m": heard, "lbt_busy_2m": lbt, "busy": busy, "at": now}
+        return self._air
+
+    def busy(self) -> bool:
+        return bool(self.air().get("busy"))
+
+    def quiet_air(self, quiet_s: float, max_s: float) -> bool:
         """Wait until nothing was heard on air for quiet_s (at most max_s): don't talk over a busy mesh. Our own last post
-        counts too, so part 2 doesn't go out while a repeater is still relaying part 1."""
+        counts too, so part 2 doesn't go out while a repeater is still relaying part 1. True when the quiet came."""
         end = time.time() + max_s
         while time.time() < end:
             try:
                 pkts = self.api.call("GET", "/api/recent_packets", limit=5) or []
                 heard = max((p.get("timestamp") or 0 for p in pkts if p.get("rssi")), default=0)
             except Exception:
-                return
+                return True
             heard = max(heard, self.last_post)
             if time.time() - heard >= quiet_s:
-                return
+                return True
             time.sleep(1)
+        return False
+
+    def wait_to_talk(self, quiet_s: float, max_s: float) -> bool:
+        """quiet_air, then congestion back-off: on a calm mesh a post goes out after max_s even without a quiet moment
+        (as before 0.14.0); on a busy one it waits up to busy_wait_s more for quiet, and is dropped if none comes, rather
+        than adding to the crowd. Whoever asked can knock again."""
+        if self.quiet_air(quiet_s, max_s) or not self.busy():
+            return True
+        return self.quiet_air(quiet_s, float(self.cfg.get("busy_wait_s", 90)))
 
     def say(self, text: str, quiet_s: float = 5.0, max_s: float = 20.0, gen: int | None = None, still=None) -> bool:
         """Post text in #porchlight, and only there. One post at a time, rate-capped, guard checked right before.
@@ -384,7 +421,9 @@ class Porch:
             if self.dark_gen != gen:
                 log.info("porch: turned off since this was asked, dropping %r", text[:40])
                 return False
-            self.quiet_air(quiet_s, max_s)
+            if not self.wait_to_talk(quiet_s, max_s):
+                log.warning("porch: the mesh is busy and never went quiet, dropping %r", text[:40])
+                return False
             if still is not None:
                 # what quiet_air just heard may be another porch's post: it reaches the speaker on the next poll
                 time.sleep(float(self.cfg.get("settle_s", float(self.cfg.get("poll_seconds", 5)) + 2)))

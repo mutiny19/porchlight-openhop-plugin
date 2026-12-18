@@ -26,6 +26,7 @@ import threading
 import time
 from pathlib import Path
 
+from .bots import BOT_SHARE, Bots
 from .core import HASHTAG_RE
 from .porch import CHANNEL, NODE_NAME
 
@@ -106,11 +107,15 @@ class Speaker:
         self.sent_parts: dict = {}   # visitor (lower) -> (t, [parts]) of the last multi-part answer
         self.asked = {}  # sender -> times an answer to them was started (person_per_10min / person_per_hour)
         self.regions = None          # the Regions the main loop keeps; set by main (people suggest region names)
+        self.bots = Bots(view_fn)    # who is automated: never answered, never decides the busiest list
+        self.porch_post_t = 0.0      # the last Porchlight post heard, any porch's (bots.reflex)
+        self._heard_t = None         # when the message being handled was heard (hear -> _reply, main thread)
         if first_run:
             self._save()
 
     def configure(self, cfg: dict) -> None:
         self.cfg = dict(cfg)
+        self.bots.configure(self.cfg)
         tags = lambda v: ["#" + str(x).strip().lstrip("#").lower() for x in (v or []) if str(x).strip().lstrip("#")]
         self.cfg["auto_channels"] = tags(cfg.get("auto_channels", ["#wardriving"]))
         for k, old in OLD_DEFAULTS.items():
@@ -166,13 +171,16 @@ class Speaker:
     def hear(self, m: dict) -> None:
         """A newly heard #porchlight message (store.add filed it)."""
         sender, text = (m.get("sender") or "").strip(), (m.get("text") or "").strip()
+        if sender.lower() == NODE_NAME.lower():
+            self.porch_post_t = max(self.porch_post_t, float(m.get("t") or 0))
         if not text or self.porch.is_mine(sender, text):
             return
         self._note_other(text)
         if not self.porch.lit or m.get("t", 0) < self.started - 5 or time.time() - m.get("t", 0) > 120:
             return  # dark, or old traffic from the backfill: never answer it
-        if sender.lower() == NODE_NAME.lower() or sender.lower() in {n.lower() for n in self.c("ignore_names", [])}:
-            return  # other porches and bots don't knock
+        if sender.lower() == NODE_NAME.lower() or self.bots.is_bot(sender):
+            return  # other porches and bots don't knock (bots.py: listed, named, machine-like posts, or a loop)
+        self._heard_t = m.get("t")
         hops = m.get("hops")  # 0 = heard straight from the sender, no repeater in between
         # Too far away, or a path openHop couldn't record: no answer (someone nearer, or a nearer porch, can answer).
         # Names and regions sent in are still learned: the limit is on speaking, not on listening.
@@ -318,7 +326,7 @@ class Speaker:
         segs = self.region_results_segments(results)
         if segs and not done():
             parts = self.pack(segs, self.porch.budget(f"@[{sender}] "), self.porch.budget(), sep="; ",
-                              most=self.n("max_parts_per_answer"))
+                              most=self.most_parts())
             self._send_parts(parts, sender, done)
 
     # ---- answering (own threads) ----
@@ -326,6 +334,11 @@ class Speaker:
         """Start an answer to sender, unless they already had their share: person_per_10min and person_per_hour
         answers of every kind together. False (and nothing sent) past that."""
         who, now = sender.lower(), time.time()
+        heard_t, self._heard_t = self._heard_t, None
+        if self.bots.reflex(sender, heard_t, max(self.porch_post_t, float(getattr(self.porch, "last_post", 0) or 0))):
+            log.info("speaker: %s fired requests at Porchlight's posts within seconds, twice: a bot, not answering it "
+                     "for a day", sender[:40])
+            return False
         times = [t for t in self.asked.get(who, []) if now - t < 3600]
         if len(times) >= self.n("person_per_hour") or sum(now - t < 600 for t in times) >= self.n("person_per_10min"):
             self.asked[who] = times
@@ -337,6 +350,14 @@ class Speaker:
                 del self.asked[k]
         self._spawn(fn, sender, *args)
         return True
+
+    def most_parts(self) -> int:
+        """Posts one answer may take: the owner's max_parts_per_answer, at most busy_max_parts (2) on a busy mesh,
+        where every extra post is more likely lost and adds to the crowd. Lists are ranked: the least goes first."""
+        most = self.n("max_parts_per_answer")
+        if getattr(self.porch, "busy", lambda: False)():
+            most = min(most, max(1, int(self.c("busy_max_parts", 2))))
+        return most
 
     def _wait_turn(self, hops: int, done) -> bool:
         """The nearer the asker, the sooner we answer; False if another porch answered meanwhile."""
@@ -363,7 +384,7 @@ class Speaker:
                 segs, hint = [top, newest] + self.region_segments(new=False), self.short_hint()
             sep = SEP
         parts = self.pack(segs, self.porch.budget(f"@[{sender}] "), self.porch.budget(), hint=hint, sep=sep,
-                          most=self.n("max_parts_per_answer"))
+                          most=self.most_parts())
         if len(parts) > 1:
             self.sent_parts[sender.lower()] = (time.time(), parts)
         if self._send_parts(parts, sender, True) and kind != "help":
@@ -385,7 +406,7 @@ class Speaker:
         segs = self.results_segments(results)
         if segs and not done():
             parts = self.pack(segs, self.porch.budget(f"@[{sender}] "), self.porch.budget(), sep="; ",
-                              most=self.n("max_parts_per_answer"))
+                              most=self.most_parts())
             self._send_parts(parts, sender, done)
 
     def _send_parts(self, parts: list, sender: str, check_others: bool) -> bool:
@@ -408,6 +429,8 @@ class Speaker:
             # Later parts wait part_gap_s after the previous one (at 8 s, part 2 kept colliding
             # with the next repeaters' relays of part 1 and was lost; part 1 got out)
             gap = float(self.c("part_gap_s", 20))
+            if getattr(self.porch, "busy", lambda: False)():
+                gap *= 1.5  # a busy mesh takes longer to finish relaying the part before
             text = f"@[{sender}] {p}" if i == 0 else p
             ok_all = self._post(text, sender, quiet=5.0 if i == 0 else gap) and ok_all
         return ok_all
@@ -445,6 +468,8 @@ class Speaker:
     def consider_news(self) -> None:
         if not self.porch.lit or not self.c("announce", False):  # off unless the owner turns them on (catalogue policy)
             return
+        if getattr(self.porch, "busy", lambda: False)():
+            return  # news can wait for a calmer mesh: nothing is claimed, so a fresh channel is still announced later
         now, fresh = time.time(), 3600
         quiet, auto = float(self.c("quiet_days", 7)) * DAY, set(self.c("auto_channels", ["#wardriving"]))
         posted = 0
@@ -452,8 +477,7 @@ class Speaker:
             name = c.key
             if c.kind not in ("hashtag", "discovered") or name == CHANNEL or name in auto or not HASHTAG_RE.fullmatch(name):
                 continue
-            skip = {NODE_NAME.lower()} | {str(n).lower() for n in self.c("ignore_names", [])}
-            times = sorted((m["t"] for m in c.msgs if (m.get("sender") or "").lower() not in skip), reverse=True)
+            times = sorted((m["t"] for m in c.msgs if not self._automated(m.get("sender"))), reverse=True)
             if not times or times[0] < self.started - fresh:
                 continue
             newest = times[0]
@@ -604,25 +628,39 @@ class Speaker:
         since = now - self.top_hours * 3600
         auto, rows = set(self.c("auto_channels", ["#wardriving"])), []
         keep = self.kept()
-        skip = {NODE_NAME.lower()} | {str(n).lower() for n in self.c("ignore_names", [])}  # bots don't make a channel busy
         for c in view.get("channels", []):
             name = (c.get("name") or "").lower()
             if c.get("kind") not in ("hashtag", "discovered") or name == CHANNEL or not HASHTAG_RE.fullmatch(name):
                 continue
             msgs = c.get("msgs", [])
-            recent = [m for m in msgs if (m.get("t") or 0) >= since and (m.get("sender") or "").lower() not in skip]
+            # Porches and the owner's bot names don't count at all (0.13.0, catalogue review of 0.12.0). Bots Porchlight
+            # only guesses at still count, but a channel where they post BOT_SHARE (half) or more is listed "(bots)",
+            # after the busiest list like #wardriving, so it never takes a top slot from people's channels.
+            recent = [m for m in msgs if (m.get("t") or 0) >= since and not self._excluded(m.get("sender"))]
             if not recent:
                 continue
+            guessed = sum(1 for m in recent if self.bots.detected(m.get("sender") or ""))
+            botty = name in auto or guessed >= BOT_SHARE * len(recent)
             # full = every kept message is a person's and inside the window; posts from bots and porches decide
             # neither the count nor the 100+ (catalogue review of 0.12.0)
             full = len(recent) >= keep
             people = -len({m.get("sender") for m in recent if m.get("sender")})
-            rows.append((name in auto, not full, people if full else -len(recent), -len(recent) if full else people,
+            rows.append((botty, not full, people if full else -len(recent), -len(recent) if full else people,
                          name, full))
         rows.sort()
         rows = [(name, -n if not full else -m, full, a) for a, _, n, m, name, full in rows]
         top = self.n("top_count")
         return [r for r in rows if not r[3]][:top] + [r for r in rows if r[3]]
+
+    def _excluded(self, sender) -> bool:
+        """Porches and the owner's bot names: their posts never count toward the busiest list."""
+        s = (sender or "").strip().lower()
+        return s == NODE_NAME.lower() or s in self.bots.listed
+
+    def _automated(self, sender) -> bool:
+        """Porches and bots: their posts don't make a channel busy or new (bots.py)."""
+        s = (sender or "").strip()
+        return s.lower() == NODE_NAME.lower() or self.bots.is_bot(s)
 
     def kept(self) -> int:
         return max(1, int(self.c("per_channel", 100)))

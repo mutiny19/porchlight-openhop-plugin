@@ -323,7 +323,7 @@ global.Option = function (text, value) { return { text, value: String(value) }; 
 field("p-area"); field("p-top-count");
 field("p-top-hours", [24, 48, 72, 168]); field("p-max-hops", [0, 2, 4, 6, 8]); field("p-max-parts", [1, 2, 3, 4]);
 field("p-ann-hour", [1, 2, 3, 4]); field("p-ann-day", [1, 2, 3, 4, 6, 8, 12]); field("p-announce"); field("p-scope");
-field("p-bots");
+field("p-bots"); field("p-bot-traffic", ["exclude", "include"]);
 const $ = (id) => els[id];
 BLOCK
 const cur = JSON.parse(process.argv[process.argv.length - 1]);
@@ -445,3 +445,12 @@ def test_bot_names_typed_on_the_page_are_cleaned():
         pytest.skip("node not installed")
     out = json.loads(subprocess.run(["node", "-e", js, "--", "{}"], capture_output=True, text=True, check=True).stdout)
     assert out["saved"]["ignore_names"] == ["Weather Bot", "EchoBot"]  # trimmed, no blanks, one per name (any case)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+def test_bot_traffic_choice_round_trips_and_defaults_to_exclude():
+    """0.14.0: Bot traffic on the porch page. Older settings have no detect_bots: they show and save as exclude."""
+    out = form({"area": "Springfield, IL"})
+    assert out["shown"]["p-bot-traffic"] == "exclude" and out["saved"]["detect_bots"] is True
+    out = form({"detect_bots": False})
+    assert out["shown"]["p-bot-traffic"] == "include" and out["saved"]["detect_bots"] is False

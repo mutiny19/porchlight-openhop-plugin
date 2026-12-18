@@ -56,11 +56,21 @@ channel whose last 100 messages are all people's posts inside the window shows a
 (several of them: most people first). Posts by bots (`ignore_names`) and porches count neither toward the number nor
 toward the 100+, and automated channels (`auto_channels`) are added after the list, marked "(bots)". The owner picks how many to list
 (3 to 10) and the window on the porch page; a porch that has heard fewer channels lists what it has.
-Bots are recognised by name only: other porches, the owner's bot names (`ignore_names`, the Bot names row on the porch
-page), and channels in `auto_channels`. A bot under a name nobody listed counts as a person.
-**Help wanted:** telling bots from people more reliably (repeated text, fixed timing, echo and ping replies) would
-help Porchlight and many other mesh tools. Ideas and contributions are welcome in
-[the issues](https://github.com/mutiny19/porchlight-openhop-plugin/issues).
+**Bot traffic** (porch page, 0.14.0). *Attempt to exclude bot traffic* (the default, `detect_bots: true`): Porchlight
+also tries to spot bots by itself, from names that say bot ("Weather Bot", "MeshBot", 🤖) and from senders whose posts
+are mostly automatic replies, signal reports or hop lists. Spotted bots never get an answer. Their posts still count,
+but a channel where they make half or more of the posts in the window is listed as `#name (bots)` after the busiest
+channels, so it never takes a top spot; a wrong guess only adds a label. *Include bot traffic* (`detect_bots: false`):
+no guessing, only the owner's bot names are left out. Either way, a sender that fires requests at Porchlight's posts
+within seconds, twice in an hour, isn't answered for a day, so Porchlight and another bot can't keep each other going.
+**Help wanted:** bot detection is a work in progress: guesses can miss a bot or catch a person. Help fine-tuning it
+(repeated text, fixed timing, echo and ping replies), or pointers to existing open code that already does it well and
+could be merged, are welcome in [the issues](https://github.com/mutiny19/porchlight-openhop-plugin/issues).
+
+**Busy mesh** (0.14.0). Porchlight watches how busy the mesh is from openHop's packet log: packets heard in the last
+minute (`busy_heard_per_min`, 12) and this repeater's transmissions that found the channel busy (`busy_lbt_per_2min`,
+2). While it's busy, announcements wait, an answer takes at most 2 posts (`busy_max_parts`), parts are spaced 50% wider,
+and a post that finds no quiet moment within `busy_wait_s` (90 s) more is dropped instead of adding to the crowd.
 
 ## Several porches
 
@@ -176,6 +186,7 @@ Everything is under **Channels and keys** and **Light the porch** on the plugin 
 | `area` | looked up | The area named in answers |
 | `auto_channels` | `#wardriving` | Automated channels: listed last and marked "auto", never announced |
 | `ignore_names` | none | Other bots whose posts shouldn't make a channel look busy |
+| `detect_bots` | on | Bot traffic on the porch page: on = attempt to exclude (spot bots, label bot-heavy channels "(bots)"), off = include |
 | `api_base` | found by itself | Where openHop's API is. Empty = read `http.port` (and `http.host`) from openHop's config; set it only if that fails |
 | `max_posts_per_hour` | 30 | Hard cap on transmissions, kept across restarts |
 | `top_count`, `top_hours` | 4, 168 | How many of the busiest channels to list (3 to 10), over how many hours (6 to 168). On the porch page |

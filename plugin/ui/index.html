@@ -218,16 +218,31 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
           <option value="24">The last day</option><option value="48">2 days</option>
           <option value="72">3 days</option><option value="168">A week</option>
         </select>
-        <p class="hint" id="h-p-top-hours" hidden>Busiest = most posts from people in this window. Posts by porches, and by the bot names listed below, don't count.</p>
+        <p class="hint" id="h-p-top-hours" hidden>Busiest = most posts from people in this window. Posts by porches and by the bot names listed below don't count. A channel where bots Porchlight spots (Bot traffic) make half or more of the posts is listed as "#name (bots)" after the busiest channels.</p>
+      </div>
+      <div class="setting">
+        <span class="name"><label for="p-bot-traffic">Bot traffic</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-bot-traffic" aria-label="About bot traffic">i</button></span>
+        <select id="p-bot-traffic">
+          <option value="exclude">Attempt to exclude bot traffic</option><option value="include">Include bot traffic</option>
+        </select>
+        <p class="hint" id="h-p-bot-traffic" hidden><b>Attempt to exclude</b> (default): Porchlight tries to spot bots by
+        themselves: names that say bot ("Weather Bot", "MeshBot", 🤖) and senders whose posts are mostly automatic replies,
+        signal reports or hop lists. Spotted bots never get an answer, and a channel where they make half or more of the
+        posts is listed as "#name (bots)" after the busiest channels, so it never takes a top spot. Their posts aren't
+        dropped: a wrong guess only adds a label. <b>Include</b>: no guessing; only the bot names you list below are left
+        out. Either way, a sender that fires requests at
+        Porchlight's own posts within seconds is never answered for a day, so two bots can't keep each other going.
+        Bot detection is a work in progress: guesses can miss a bot or catch a person. The Porchlight team welcomes help
+        fine-tuning it, or pointers to existing open code that already does this well and could be merged, on
+        <a href="https://github.com/mutiny19/porchlight-openhop-plugin/issues" target="_blank" rel="noopener">GitHub</a>.</p>
+        <p class="hint" id="p-bots-spotted"></p>
       </div>
       <div class="setting">
         <span class="name"><label for="p-bots">Bot names</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-bots" aria-label="About bot names">i</button></span>
         <input id="p-bots" spellcheck="false" autocomplete="off" placeholder="None">
         <p class="hint" id="h-p-bots" hidden>Senders whose posts don't count toward the busiest list, and who never get an answer.
-        Exact names as they appear on the mesh, separated by commas, like <code>Weather Bot, EchoBot</code>. Bots are known
-        by name only: a bot nobody lists counts as a person. Porches are always left out. Better bot detection is wanted:
-        ideas and help are welcome on <a href="https://github.com/mutiny19/porchlight-openhop-plugin/issues" target="_blank"
-        rel="noopener">GitHub</a>.</p>
+        Exact names as they appear on the mesh, separated by commas, like <code>Weather Bot, WX Station 3</code>. Use it for
+        bots that Bot traffic doesn't spot, or for every bot when it's set to Include. Porches are always left out.</p>
       </div>
       <div class="setting">
         <span class="name"><label for="p-max-hops">Porch light brightness</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-max-hops" aria-label="About porch light brightness">i</button></span>
@@ -756,13 +771,20 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     b.className = "btn " + (p.lit ? "lit" : "primary");
     if (!$("porch").open) return;
     const st = $("porch-state");
-    st.textContent = p.lit ? `Lit near ${p.area}${p.lit_at ? ", since " + ago(p.lit_at) : ""}` : `Dark: ${p.reason || "not lit yet"}`;
+    const air = p.air || {};
+    st.textContent = p.lit ? `Lit near ${p.area}${p.lit_at ? ", since " + ago(p.lit_at) : ""}` +
+      (air.busy ? ` · the mesh is busy (${air.heard_1m} packets in the last minute): holding back` : "")
+      : `Dark: ${p.reason || "not lit yet"}`;
     st.className = "porch-state" + (p.lit ? "" : " dark");
     $("porch-steps").replaceChildren(...(p.steps || []).map((x) => el("li", x.ok ? "" : x.token_refused ? "handover" : "bad", x.text)));
     // the backend finished the request this page sent: drop "Lighting…" / "Turning off…"
     if (pendingRequest && p.done_request === pendingRequest.id && pendingRequest.action !== "remove") {
       $("porch-note").textContent = ""; pendingRequest = null;
     }
+    const bots = (data && data.bots) || {}, why = { name: "name", posts: "automatic posts", loop: "fired at our posts" };
+    $("p-bots-spotted").textContent = !bots.detect ? ""
+      : (bots.spotted || []).length ? "Spotted lately: " + bots.spotted.map((b) => `${b.name} (${why[b.why] || b.why})`).join(", ")
+      : "No bots spotted lately.";
     $("p-area").placeholder = p.auto_area ? `Looked up: ${p.auto_area}` : "Looked up from the repeater's location";
   }
   let pendingRequest = null;
@@ -778,7 +800,7 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
       max_parts_per_answer: clamp($("p-max-parts").value, 1, 4, 3),
       announce_per_hour: clamp($("p-ann-hour").value, 1, 4, 2), announce_per_day: clamp($("p-ann-day").value, 1, 12, 6),
       region_scope: $("p-scope").value.trim().replace(/^#/, ""),
-      ignore_names: botNames($("p-bots").value), announce: $("p-announce").checked, answers_saved: true };
+      ignore_names: botNames($("p-bots").value), detect_bots: $("p-bot-traffic").value !== "include", announce: $("p-announce").checked, answers_saved: true };
   }
   function fillPorchFields(cur) {
     $("p-area").value = cur.area || "";
@@ -793,6 +815,7 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     $("p-ann-day").value = day;
     $("p-scope").value = cur.region_scope || "";
     $("p-bots").value = (Array.isArray(cur.ignore_names) ? cur.ignore_names : []).join(", ");
+    $("p-bot-traffic").value = cur.detect_bots === false ? "include" : "exclude";
     $("p-max-parts").value = String(clamp(cur.max_parts_per_answer, 1, 4, 3));
     $("p-announce").checked = cur.announce === true;  // off by default (catalogue policy)
   }

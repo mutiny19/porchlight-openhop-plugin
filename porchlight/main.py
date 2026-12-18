@@ -200,6 +200,7 @@ class Watcher:
             view = {**self.store.view(now), "status": self.status, "per_channel": self.store.per_channel,
                     "sources": self._sources_view(), "submissions": self.results, "regions": self.regions.view(),
                     "porch": self.porch.view(), "update": self.updater.view(), "api_base": self.api_base,
+                    "bots": self.speaker.bots.view(),
                     "release": self.release}
             self._atomic_write(self.runtime_path, view)
             self.latest = view

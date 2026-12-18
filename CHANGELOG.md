@@ -17,6 +17,17 @@ Suggestions from the openHop team's review of 0.13.0, for a mesh with many porch
   to list them." / "Add one: send #name. Scopes: porchlight regions, porchlight region <name>". Each line fits one post,
   so help is 3 whole posts even for a 31-character name and a long area; before, the area could spill into a post of
   its own and the scopes line was cut off. Knocking still works (issue #3).
+- **Bot traffic: attempt to exclude, or include.** A new choice on the porch page. Attempt to exclude (default) spots
+  bots by name ("Weather Bot", "MeshBot", 🤖) and by posts that are mostly automatic replies, signal reports or hop lists.
+  Spotted bots are never answered, and a channel where they make half or more of the posts is listed "#name (bots)"
+  after the busiest channels instead of taking a top spot. Their posts aren't dropped, so a wrong guess only adds a
+  label; the owner's Bot names are still left out entirely. Include turns the guessing off. A work in progress: help
+  and pointers to open code that does this well are welcome.
+- **No bot-to-bot loops.** A sender that fires requests at Porchlight's posts within 4 seconds, twice in an hour, isn't
+  answered for a day. Always on, whatever the Bot traffic setting.
+- **Holds back on a busy mesh.** From openHop's packet log: 12 or more packets heard in a minute, or 2 transmissions in
+  2 minutes that found the channel busy. While busy, announcements wait, answers take at most 2 posts with wider gaps,
+  and a post that finds no quiet moment is dropped rather than sent into the crowd. The porch page sees the measure.
 
 ## 0.13.0
 
