@@ -109,6 +109,9 @@ trigger and size, generated from the code.
   region is set that can't be honoured (a name that isn't a region, or a Repeater too old for regions), Porchlight
   sends nothing, and the porch page says why, until you fix or clear it: posts never go out unscoped without you
   knowing. Empty always works, on any Repeater.
+  A region name is letters, digits, `-` and `_` (up to 30, case-sensitive), with an optional `#` in front: a strict
+  subset of what MeshCore accepts (`RegionMap::is_name_char`). Private regions (`$name`) can't be used, because
+  their keys aren't public.
 
 ### Busiest channels and bots
 

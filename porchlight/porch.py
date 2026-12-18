@@ -88,7 +88,18 @@ def area_name(lat: float, lon: float) -> str:
     return ", ".join(x for x in (place, region) if x)[:40]
 
 
+# A strict subset of what MeshCore accepts (RegionMap::is_name_char in meshcore-dev/MeshCore: '-', '$', '#', digits and
+# every byte from 'A' up; names up to 30 bytes). Accented letters and symbols such as ^ { | } are left out: MeshCore
+# keys are exact bytes, so a name typed two ways would be two regions, and posts scoped to a region no repeater carries
+# reach nobody. '$' names are private regions whose keys aren't public, so Porchlight can't scope to them.
 SCOPE_RE = re.compile(r"^[A-Za-z0-9_-]{1,30}$")
+
+
+def scope_name(setting) -> str:
+    """The region name in a region_scope setting: trimmed, with one optional leading '#' ("#in" and "in" are the same
+    region in MeshCore). A second '#' stays, so "##in" is refused rather than read as "in"."""
+    name = str(setting or "").strip()
+    return name[1:] if name.startswith("#") else name
 
 
 SCOPE_MIN_REPEATER = (1, 1, 5)  # Repeater 1.1.4 accepts flood_scope_key but sends the post unscoped
@@ -105,9 +116,12 @@ def scope_problem(name, repeater_version) -> str | None:
     """Why a region_scope setting can't be honoured, or None when it can: blank (posts reach every repeater) or a
     valid region on a Repeater that sends scoped posts. Porchlight sends nothing while there is a problem, so an owner
     who chose a region never has posts go out unscoped without knowing."""
-    name = str(name or "").strip().lstrip("#")
+    name = scope_name(name)
     if not name:
         return None
+    if name.startswith("$"):
+        return (f"Region scope '{name[:30]}' is a private region: its keys aren't public, so Porchlight can't use it. "
+                "Clear it, or use a public region. Porchlight sends nothing until then")
     if not SCOPE_RE.match(name):
         return (f"Region scope '{name[:30]}' isn't a region name (letters, numbers, - and _, up to 30 characters): "
                 "correct it or clear it. Porchlight sends nothing until then")
@@ -121,7 +135,7 @@ def scope_problem(name, repeater_version) -> str | None:
 def scope_key(name) -> str | None:
     """The flood scope key for an owner's region_scope setting ("in" or "#in"): sha256("#name")[:16], the same
     region key openHop stores. None (a plain flood that reaches every repeater) when empty or not a region name."""
-    name = str(name or "").strip().lstrip("#")
+    name = scope_name(name)
     if not SCOPE_RE.match(name):
         return None
     return hashlib.sha256(("#" + name).encode()).digest()[:16].hex()
@@ -269,7 +283,7 @@ class Porch:
         """Why the owner's Region scope can't be honoured right now (scope_problem()), or None. openHop is only asked
         for its version when a region is set."""
         name = self.cfg.get("region_scope")
-        if not str(name or "").strip().lstrip("#"):
+        if not scope_name(name):
             return None
         return scope_problem(name, self.repeater_version())
 

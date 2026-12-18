@@ -811,7 +811,7 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
       max_reply_hops: Math.floor(clamp($("p-max-hops").value, 0, 8, 4) / 2) * 2,
       max_parts_per_answer: clamp($("p-max-parts").value, 1, 4, 3),
       announce_per_hour: clamp($("p-ann-hour").value, 1, 4, 2), announce_per_day: clamp($("p-ann-day").value, 1, 12, 6),
-      region_scope: $("p-scope").value.trim().replace(/^#/, ""),
+      region_scope: $("p-scope").value.trim().replace(/^#(?!#)/, ""),  // one optional '#': "##in" stays and is refused
       ignore_names: botNames($("p-bots").value), detect_bots: $("p-bot-traffic").value !== "include", announce: $("p-announce").checked, answers_saved: true };
   }
   function fillPorchFields(cur) {
@@ -841,8 +841,10 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     return false;
   }
   function scopeError(scope, version) {
-    const name = String(scope || "").trim().replace(/^#+/, "");
+    const name = String(scope || "").trim().replace(/^#/, "");
     if (!name) return "";
+    if (name.startsWith("$"))
+      return `Region scope "${name.slice(0, 30)}" is a private region: its keys aren't public, so Porchlight can't use it. Use a public region, or leave it empty.`;
     if (!/^[A-Za-z0-9_-]{1,30}$/.test(name))
       return `Region scope "${name.slice(0, 30)}" isn't a region name: use letters, numbers, - and _ (up to 30 characters), or leave it empty.`;
     if (tooOld(version))

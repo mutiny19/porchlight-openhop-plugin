@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.2
+
+Region names checked against MeshCore's own rule (`RegionMap::is_name_char` in meshcore-dev/MeshCore).
+
+- **Porchlight accepts a strict subset of the region names MeshCore accepts:** letters A-Z and a-z, digits, `-` and
+  `_`, up to 30, with one optional leading `#` (`#in` and `in` are the same region). It never sends a name MeshCore
+  would reject. Accented letters and symbols such as `^` or `{` stay refused: MeshCore keys are exact bytes, so a name
+  typed two ways would be two regions, and posts scoped to a region no repeater carries reach nobody.
+- **Only one leading `#`.** `##in` is refused instead of being read as `in`, on the porch page and in the backend alike.
+- **Private regions (`$name`) are refused with a clear message:** their keys aren't public, so Porchlight can't scope
+  to them.
+- Names are case-sensitive, as in MeshCore: `IN` and `in` are different regions.
+- Tests check every name Porchlight allows against MeshCore's rule and key derivation.
+
 ## 0.14.1
 
 Region scope fixes from the openHop team's review of 0.14.0. Both also affected 0.13.0: an owner could set a region

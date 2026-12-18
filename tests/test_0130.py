@@ -328,12 +328,46 @@ def test_a_blank_scope_sends_a_plain_flood_on_any_repeater(tmp_path, setting, ve
     assert p.api.stats_reads == 0  # openHop isn't asked for its version when no region is set
 
 
-@pytest.mark.parametrize("setting", ["east!", "not a region", "x" * 31, "in/out", "é"])
+@pytest.mark.parametrize("setting", ["east!", "not a region", "x" * 31, "in/out", "é", "##in", "#in#", "in.east"])
 @pytest.mark.parametrize("version", ["1.1.4", "1.1.5"])
 def test_an_invalid_scope_sends_nothing(tmp_path, setting, version):
     p = scoped_porch(tmp_path, version, region_scope=setting)
     assert p.say("hello") is False and p.api.bodies == []
     assert "isn't a region name" in p.view()["scope_problem"]
+
+
+@pytest.mark.parametrize("setting", ["$private", "#$private"])
+@pytest.mark.parametrize("version", ["1.1.4", "1.1.5"])
+def test_a_private_region_sends_nothing(tmp_path, setting, version):
+    p = scoped_porch(tmp_path, version, region_scope=setting)
+    assert p.say("hello") is False and p.api.bodies == []
+    assert "private region" in p.view()["scope_problem"]
+
+
+def meshcore_accepts(name: str) -> bool:
+    """MeshCore's own rule (meshcore-dev/MeshCore src/helpers/RegionMap.cpp): RegionMap::is_name_char on every byte,
+    and a name that fits RegionEntry::name[31] (30 bytes) whether stored as "name" or "#name"."""
+    raw = name.encode("utf-8")
+    ok = lambda c: c in b"-$#" or 0x30 <= c <= 0x39 or c >= 0x41
+    return 0 < len(raw) <= 30 and all(ok(c) for c in raw)
+
+
+def test_every_region_porchlight_allows_is_one_meshcore_accepts():
+    import itertools, string
+    chars = string.printable.strip() + " éü€"
+    names = ["".join(t) for n in (1, 2) for t in itertools.product(chars, repeat=n)]
+    names += ["x" * 29, "x" * 30, "x" * 31, "#" + "x" * 30, "in", "#in", "north-in", "in_east", "IN", "##in", "$p"]
+    allowed = [n for n in names if pc.scope_problem(n, "1.1.5") is None and pc.scope_name(n)]
+    assert {"in", "#in", "north-in", "in_east", "IN", "x" * 30, "#" + "x" * 30} <= set(allowed)
+    for n in allowed:
+        assert meshcore_accepts(pc.scope_name(n)), n
+        assert pc.scope_key(n) == pc.hashlib.sha256(("#" + pc.scope_name(n)).encode()).digest()[:16].hex()
+
+
+@pytest.mark.parametrize("a,b,same", [("in", "#in", True), ("IN", "in", False), (" in ", "in", True)])
+def test_region_keys_follow_meshcore(a, b, same):
+    # MeshCore keys a public region as sha256("#" + name), exact bytes: "#in" and "in" are one region, "IN" another
+    assert (pc.scope_key(a) == pc.scope_key(b)) is same
 
 
 @pytest.mark.parametrize("version", ["1.1.4", "1.1.3", "1.0.9", "", None, "dev", Exception])
@@ -396,6 +430,14 @@ def form(cur):
     out = subprocess.run(["node", "-e", FORM_HARNESS.replace("BLOCK", block), "--", json.dumps(cur)],
                          capture_output=True, text=True, check=True).stdout
     return json.loads(out)
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+@pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
+@pytest.mark.parametrize("typed,saved", [("#in", "in"), ("in", "in"), (" #in ", "in"), ("##in", "##in"), ("", "")])
+def test_the_page_drops_only_one_leading_hash(typed, saved):
+    r = form({"region_scope": typed})
+    assert r["saved"]["region_scope"] == saved
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="node not installed")
@@ -525,7 +567,7 @@ console.log(JSON.stringify(cases.map(([s, v]) => scopeError(s, v))));
 def test_the_page_refuses_to_save_a_scope_the_backend_would_refuse():
     page = (ROOT / "plugin" / "ui" / "index.html").read_text()
     block = page[page.index("// <porch-form>"):page.index("// </porch-form>")]
-    cases = [[s, v] for s in ["", "  ", "#", "in", "#in", "east!", "x" * 31, "in/out"]
+    cases = [[s, v] for s in ["", "  ", "#", "in", "#in", "east!", "x" * 31, "in/out", "##in", "$p", "#$p", "IN"]
              for v in ["1.1.4", "1.1.5", "1.1.5.dev0", "1.2.0", None, "x"]]
     out = subprocess.run(["node", "-e", SCOPE_HARNESS.replace("BLOCK", block), "--", json.dumps(cases)],
                          capture_output=True, text=True, check=True).stdout
@@ -534,5 +576,7 @@ def test_the_page_refuses_to_save_a_scope_the_backend_would_refuse():
         assert bool(err) == bool(py), (s, v, err, py)  # the page and the backend agree on every case
         if py and "isn't a region name" in py:
             assert "isn't a region name" in err
+        elif py and "private region" in py:
+            assert "private region" in err
         elif py:
             assert "1.1.5 or newer" in err
