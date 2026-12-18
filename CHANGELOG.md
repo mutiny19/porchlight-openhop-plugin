@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0-dev.3
+## 0.14.0
 
 Suggestions from the openHop team's review of 0.13.0, for a mesh with many porches and other automation on it.
 
@@ -28,6 +28,8 @@ Suggestions from the openHop team's review of 0.13.0, for a mesh with many porch
 - **Holds back on a busy mesh.** From openHop's packet log: 12 or more packets heard in a minute (a quiet repeater hears
   2 or so). While busy, announcements wait, answers take at most 2 posts with wider gaps,
   and a post that finds no quiet moment is dropped rather than sent into the crowd. The porch page sees the measure.
+- **Docs.** The README is up to date and points owners to the openHop catalogue (GitHub builds are for advanced
+  users). New CONTRIBUTING.md and AGENTS.md: contributions to Porchlight itself are preferred over forks.
 
 ## 0.13.0
 
