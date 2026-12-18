@@ -13,6 +13,10 @@ Suggestions from the openHop team's review of 0.13.0, for a mesh with many porch
 - **A limit per person.** Any one sender gets at most 3 answers in 10 minutes and 6 an hour, every kind together. Past
   that, what they send is still heard and learned, just not answered, so one person or bot can't use up a porch's 30
   posts an hour, and Porchlight and another bot can never keep each other going.
+- **Clearer help, always whole.** `help` now reads "Porchlight shows busy channels." / "Heard near Area. Send porchlight
+  to list them." / "Add one: send #name. Scopes: porchlight regions, porchlight region <name>". Each line fits one post,
+  so help is 3 whole posts even for a 31-character name and a long area; before, the area could spill into a post of
+  its own and the scopes line was cut off. Knocking still works (issue #3).
 
 ## 0.13.0
 

@@ -540,11 +540,13 @@ class Speaker:
         return names
 
     def help_segments(self) -> list:
-        """What Porchlight is, how to knock, how to add a channel name or a region scope (3 posts with an area).
-        'Porchlight shows' starts it so other porches recognise the answer (OTHER_HELP_RE)."""
-        head = f"Porchlight shows busy channels near {self.area}." if self.area else "Porchlight shows busy channels nearby."
-        return [head, "Send porchlight or knock to list them. Post #name to add one",
-                "Scopes: porchlight regions, or porchlight region <name> to add"]
+        """What Porchlight is, how to list channels, how to add a channel name or a region scope. Each segment fits one
+        post, so help is always 3 whole posts, even for a 31-character sender and a long area (the area used to spill
+        into a post of its own and push the scopes line off the end). 'Porchlight shows' starts it so other porches
+        recognise the answer (OTHER_HELP_RE). Knocking still works; help teaches the one word people need."""
+        near = f"Heard near {self.area}. " if self.area else ""
+        return ["Porchlight shows busy channels.", f"{near}Send porchlight to list them.",
+                "Add one: send #name. Scopes: porchlight regions, porchlight region <name>"]
 
     def short_hint(self) -> str:
         return str(self.c("short_hint", "Know a channel? Post #name here"))

@@ -98,7 +98,7 @@ def test_first_knock_gets_one_welcome_then_the_list(speaker):
 def test_help_does_not_use_up_the_welcome(speaker):
     out = hear_all(speaker, "Newcomer", "help")
     text = " ".join(out)
-    assert "Porchlight shows busy channels" in text and "Send porchlight" in text and "Post #name to add one" in text
+    assert "Porchlight shows busy channels" in text and "Send porchlight" in text and "send #name" in text
     assert all(fits(x) for x in out)
     assert speaker.is_new_visitor("Newcomer")
 
@@ -134,8 +134,10 @@ def test_help_is_complete_for_long_names_and_areas(speaker):
         parts = speaker.pack(speaker.help_segments(), speaker.porch.budget(f"@[{name}] "), speaker.porch.budget(), sep=" ")
         sent = [f"@[{name}] {parts[0]}"] + parts[1:]
         assert all(fits(x) and packet_bytes(x) <= 99 for x in sent), sent
+        assert len(parts) <= 3, parts  # whole help within the default max_parts_per_answer, nothing cut off
         whole = " ".join(sp.PART_RE_OUT.sub("", x) for x in parts)
-        assert "Rancho Santa Margarita, CA" in whole and "Send porchlight" in whole and "Post #name to add one" in whole
+        assert "Rancho Santa Margarita, CA" in whole and "Send porchlight" in whole and "send #name" in whole
+        assert "porchlight region <name>" in whole and "…" not in whole
 
 
 def test_every_reply_stays_one_small_packet_even_for_the_longest_name(speaker):
