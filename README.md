@@ -12,10 +12,14 @@ Porchlight: @[Visitor] 1/2 Welcome! Active near Springfield, IL: #test, #meshnet
 Porchlight: 2/2 #wx, #wardriving (bots) | New in 3 days: #noise
 ```
 
-**Porchlight is more than a bot.** It's a tool that runs on the repeater: it reads every channel the repeater hears,
-learns channel names from people and from other Porchlight installs, and keeps a picture of what is really active
-nearby. Its owner sees every channel heard, with the last 100 messages of each one it can read. The voice in
-`#porchlight` is one part of it: the common interface for people on the mesh.
+**Porchlight is more than a bot.** What you may see as a bot is only Porchlight's answers, the front of the heavy
+lifting it does on openHop: it discovers, collects and promotes the local hashtag channels the repeater really hears,
+along with names received from other Porchlight installs on other people's openHops. Its owner sees every channel
+heard, with the last 100 messages of each one it can read. The voice in `#porchlight` is the common interface for
+people on the mesh.
+
+**What's local stays local.** Porchlight never reports what it hears to a central server, or to any server. Porches
+share channel names only over the mesh, in `#porchlight`, with the porches that hear them.
 
 Porches learn from each other and share the work of answering, so one question gets one answer however many porches
 hear it. Every porch stays friendly and conscientious about airtime: it listens first, speaks only when asked, keeps
