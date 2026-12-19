@@ -1,4 +1,4 @@
-# Every message Porchlight sends (0.14.2)
+# Every message Porchlight sends (0.15.0)
 
 Generated from the plugin's own code by `tools/messages.py`; do not edit by hand. Porchlight posts only in `#porchlight`, through its own companion, and nowhere else. Three things can make it post: an answer to someone who asked in `#porchlight`, one part of an earlier answer that person asks for again, and (only if the owner turns them on) an announcement of a channel that just became active. It listens at any distance (channels, names and region names people send in are recorded however far away they were heard) but answers only people within its hop limit.
 

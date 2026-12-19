@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.15.0
+
+A new page for the porch's owner. **What Porchlight does on the mesh is unchanged:** the code that listens and answers
+in `#porchlight` is the 0.14.2 code, with the same limits, and the page's handling of its API token, Turn off, Save
+and Remove is the same code as before.
+
+- **One view.** The page is one screen: a map of what this repeater hears, with one panel beside it. The porch light
+  has a switch at the top with its state in words. Lit, this repeater is a house with its lamp on; dark, it says so
+  and offers "Light it". The porch's settings, Channels and keys, region scopes and What's new open in that same
+  panel.
+- **`#porchlight` comes first.** It is the one channel the porch speaks in, so the panel opens on it: whether the porch
+  is answering, the last things said there (asks, this porch's answers, other porches), and today's counts.
+- **A knock slides out beside the panel.** Who asked and what, when, the way it came in with the repeaters' names, the
+  signal; then what the porch said back, each part as it is sent. If it stays quiet it says why when that can be
+  known (the porch is dark, the knock came from beyond its brightness, another porch answered first). The knock is
+  drawn along the way it came, and the answer goes out from the house to the repeaters within its reach.
+- **Porches learning from each other is shown.** A post from another porch that names channels shows as "Learned from
+  the porch near …", drawn from where that porch was heard, and the panel lists what other porches have taught this
+  one. When a channel's name is found, the places it has been heard light up.
+- **The smaller things it does show as notes that fade:** a new channel on the air, a channel's name found, a bot
+  spotted, another porch heard, the mesh getting busy and quietening, names fetched, a region scope heard, an update.
+- **The neighbourhood.** Every channel the repeater hears, as before: decoded ones first, each with its kind, how many
+  messages today and the last day by the hour, in order of last heard, busiest or newest. Opening one shows its facts
+  and its last messages with how each arrived, as before, and now where its posts start and travel on the map, a
+  chart of the last week, and a QR code and link to join it in the MeshCore app.
+- **The map.** The glow marks where posts by people start. Routes are drawn when a channel or repeater is picked. Live
+  messages cross the map in their channel's colour, naming each repeater they pass; with Music on, each hop plays the
+  next beat of Satie's Gymnopédie No. 1. A timeline looks back over the last day, 3 days, week or month.
+- **The porch's settings are the same settings, with the same words,** in the panel instead of a window. Choosing a
+  brightness shows the repeaters within that many hops. **Region scope is now chosen, not typed:** none stays the
+  default, the choices are the regions this repeater carries in openHop, and choosing one says how many neighbours
+  carry it and that a scope never changes what the porch hears, only where its own posts travel.
+- **Channels and keys:** a hashtag name, an extra name to try or a name source can be added but no longer removed. A
+  name is only something to try, and a channel shows only once it is heard here, so removing one would only keep the
+  porch from reading a channel. A private channel's key can still be taken off.
+- **Region scopes have their own view:** regions heard here lately, tagged messages it can't name yet, names learned
+  but not carried here, what the direct neighbours carry, and the regions this repeater carries. A region name can be
+  added by hand (the `regions_added` setting). Which regions the repeater carries, and so relays, stays openHop's
+  setting: Porchlight reads it and never changes it, and a region suggested in `#porchlight` is only ever a name to
+  try. Region names are also learned from what openHop's direct neighbours say they carry
+  (`/api/neighbor_scopes`, read at most every ten minutes; Porchlight asks nothing on air for this).
+
+How it is built, for anyone reviewing it:
+
+- **Still one page served by openHop, with no port opened and no database read.** The page now also asks openHop, with
+  the dashboard's sign-in, for what openHop already has: the repeaters and where they are
+  (`/api/adverts_by_contact_type`), this repeater (`/api/stats`), live packets (`/api/filtered_packets`, every 2.5
+  seconds while the tab is visible) and regions (`/api/transport_keys`, `/api/neighbor_scopes`).
+- **The plugin adds one small index** to what it writes for the page (`porchlight/mapindex.py`): the newest 100 posts
+  of each hashtag channel (when, which channel, a number for the sender, bot or not, the repeaters each came through;
+  no text, no names) and a count per channel per hour for four weeks. It is built from the packets the watcher already
+  fetches, plus one read of about a month of channel packets at start and whenever a channel's name is found.
+- **One thing now comes from the internet when the page is open: the map's background** (land, water, roads, town
+  names), fetched by the browser from OpenFreeMap, as on openHop's own maps. It can be switched off under Settings,
+  Look and sound; then nothing is asked of any outside server. Without the internet the page still works, on a plain
+  background. Before 0.15.0 the page loaded nothing from the internet.
+- **Light on the repeater.** Measured on a Raspberry Pi 4: the plugin uses about 100 MB of memory (as 0.14.2 does,
+  most of it the list of names) and about 0.3% of one core. The page asks openHop for nothing while its tab is
+  hidden. Each page file ships with a gzip copy that openHop serves as it is: about 300 KB the first time the page is
+  opened. The index this release adds to the data the page reads every 5
+  seconds is 50 to 90 KB and is capped, so it does not grow with how busy the mesh is. The rest of that data is
+  unchanged from 0.14.2 and grows with how many channels the repeater has heard: about 200 KB on a two-week-old
+  install with 52 channels, about 900 KB on one that has heard 262.
+- **Ships with MapLibre GL JS 4.7.1** (3-Clause BSD), with its licence text; see `THIRD-PARTY-LICENSES.md`.
+- The page follows the openHop dashboard's colours and type. Amber stays the porch light.
+
 ## 0.14.2
 
 Region names checked against MeshCore's own rule (`RegionMap::is_name_char` in meshcore-dev/MeshCore).

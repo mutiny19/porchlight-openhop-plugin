@@ -156,7 +156,7 @@ def test_repository_is_not_a_setting():
 def test_page_offers_update_only_for_github_installs():
     page = (ROOT / "plugin" / "ui" / "index.html").read_text()
     assert "managed === false && u.available" in page
-    fn = page[page.index('$("update").onclick'):]
+    fn = page[page.index('const doUpdate = async'):]
     assert fn.index("u.ready !== u.latest") < fn.index("/api/plugins/install")
 
 

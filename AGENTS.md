@@ -28,6 +28,9 @@ its main repository over forks.
 
 - Read [README.md](README.md) and [CONTRIBUTING.md](CONTRIBUTING.md) first; they describe how Porchlight behaves on air.
 - Run the tests: `python -m pytest -q`. They need no radio, network or openHop.
+- Any change to the page (`plugin/ui`): run `python tools/compress_ui.py`, which rewrites the gzip copies openHop serves (a test fails
+  if one is stale), and record a change of direction in `docs/INTERFACE.md`. The page keeps the settings' wording and
+  the token, Save, Turn off and Remove code the catalogue reviewed.
 - Any change to text Porchlight sends: `python tools/messages.py > docs/MESSAGES.md`. Every post must fit one MeshCore
   packet; the tests check this.
 - A version lives in three places: `pyproject.toml`, `plugin/openhop-plugin.json` and `porchlight/__init__.py`.

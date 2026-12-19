@@ -69,6 +69,25 @@ and install from the catalogue.
 That's all. **Turn off** stops Porchlight from talking; it keeps reading channels. Settings, channel history and the
 lit porch are kept through updates.
 
+## The owner's page
+
+One screen, opened from openHop's Plugins page: a map of what the repeater hears, with one panel beside it.
+
+- **The porch light** is a switch at the top, with its state in words. Lit, the repeater is a house with its lamp on.
+- **`#porchlight` comes first**, because it is the one channel the porch speaks in: whether it is answering, the last
+  things said there, today's asks and answers, and what other porches have taught this one.
+- **A knock slides out beside the panel** as it happens: who asked, the way it came in, the signal, then each part of
+  the porch's answer as it is sent, or why it stayed quiet. The knock is drawn on the map along the way it came.
+- **The neighbourhood** is every channel the repeater hears: its kind, today's count, the last day by the hour, its
+  last 100 messages, and where its posts start and travel. A channel without a key shows signal and timing.
+- **The map** glows where people post. Live messages cross it in their channel's colour, and with Music on each hop
+  plays the next beat of Satie's Gymnopédie No. 1.
+- **Settings** has the porch (the settings below, each with its explanation), Channels and keys, region scopes, look
+  and sound, and What's new.
+
+Smaller things the porch does show as notes that fade: a channel's name found, a bot spotted, another porch heard, the
+mesh getting busy. The full record of what the page shows and why is in [docs/INTERFACE.md](docs/INTERFACE.md).
+
 ## What people on the mesh can do in #porchlight
 
 | Send | Porchlight answers |
@@ -181,16 +200,25 @@ name by posting `#name` in `#porchlight`; it stays on the porches that hear it.
   Porchlight uses it only for the calls listed below and sends it only to the repeater's own API (`api_base`, normally
   `http://127.0.0.1:8000`). It is stored in the plugin's settings; **Remove** revokes it.
 - **openHop API calls.** Read: packet log (`filtered_packets`, `recent_packets`, `packet_by_hash`), `stats`,
-  `identities`, `transport_keys`, the plugin's own settings and runtime. Write: create and delete its own companion
-  identity, set its name, send in `#porchlight`. The page itself also creates and revokes the `porchlight` token and,
-  for an update you pressed, installs and restarts Porchlight through openHop's plugin API.
+  `identities`, `transport_keys`, `neighbor_scopes` (what openHop's direct neighbours say they carry), the plugin's
+  own settings and runtime. Write: create and delete its own companion identity, set its name, send in `#porchlight`.
+  The page itself, with your dashboard sign-in, also reads the repeaters and where they are
+  (`adverts_by_contact_type`), `stats`, live packets (`filtered_packets`, every 2.5 seconds while its tab is visible),
+  `transport_keys` and `neighbor_scopes`; creates and revokes the `porchlight` token; and, for an update you pressed,
+  installs and restarts Porchlight through openHop's plugin API. Porchlight never changes which regions the repeater
+  carries.
 - **Network.**
   - One [OpenStreetMap Nominatim](https://nominatim.org) reverse lookup when you light the porch, with the location
     rounded to about 1 km first.
   - The shared names catalogue from this project's GitHub Pages (see Channel names), plus any extra name lists you add.
   - Installs from GitHub only: once a day, this repository's latest-release information from GitHub's API, and the new
     wheel only when you press **Update**.
-  - Nothing else leaves the repeater. The plugin page loads nothing from the internet, so it works off-grid.
+  - Nothing else leaves the repeater.
+  - **From your browser, while the page is open:** the map's background (land, water, roads, town names) is fetched
+    from [OpenFreeMap](https://openfreemap.org), as on openHop's own maps, so OpenFreeMap sees your browser's address
+    and the area you are looking at. Switch it off under Settings, Look and sound, and the page asks nothing of any
+    outside server. Without the internet the page still works, on a plain background, so it works off-grid. Nothing the
+    repeater hears is sent anywhere.
 - **Data kept.** Up to 100 messages per readable channel, the names people sent in, which visitors were welcomed (by
   their mesh name), and region-scope statistics. All of it stays in the plugin's data folder.
 
@@ -214,6 +242,9 @@ Everything is on the plugin page, stored in `config.json`:
 | `ignore_names` | none | Bot names: their posts never make a channel look busy |
 | `detect_bots` | on | Bot traffic: on = attempt to exclude (spot bots, label bot-heavy channels "(bots)"), off = include |
 | `max_posts_per_hour` | 30 | Hard cap on transmissions, kept across restarts |
+| `region_scope` | none | Keep Porchlight's own posts inside one region. Chosen from the regions this repeater carries in openHop; needs Repeater 1.1.5 |
+| `regions_added` | none | Region names you added by hand, as names to try against tagged messages. It doesn't make the repeater carry them: that is set in openHop |
+| `per_channel` | 100 | Messages kept per channel, and posts per channel placed on the map |
 | `api_base` | found by itself | Where openHop's API is. Set it only if Porchlight can't find it |
 
 ## Update and uninstall
@@ -231,7 +262,10 @@ Everything is on the plugin page, stored in `config.json`:
   needs **1.1.5 or newer**.
 - Python 3.9 or newer on the repeater. openHop installs Porchlight's one dependency, `pycryptodome`, into the plugin's
   own environment, so the repeater needs internet access while installing.
-- The repeater's location set in openHop, for the area name, or type the area by hand.
+- The repeater's location set in openHop, for the area name and the map, or type the area by hand.
+- About 100 MB of memory for the plugin, most of it the list of names. Measured on a Raspberry Pi 4, it uses about
+  0.3% of one core; while the page is open, openHop does about 6% of one core more to answer it.
+- A browser with WebGL for the map (any current browser).
 - Nothing else: no CoreScope, MQTT, bot or other plugin is needed.
 
 ## Problems and questions
@@ -278,6 +312,11 @@ A community project, started by [HOOP](https://mutiny19.github.io/hoop/). No one
 come from the community [MeshCore channel catalog](https://github.com/marcelverdult/meshcore-channels) (CC0), public
 CoreScope instances, and from people on the mesh. Area names © OpenStreetMap contributors. The guess list uses place
 names from [GeoNames](https://www.geonames.org/) (CC BY 4.0) and words from [SCOWL](https://github.com/en-wl/wordlist).
+
+The page's map is drawn with [MapLibre GL JS](https://github.com/maplibre/maplibre-gl-js) (3-Clause BSD, shipped with
+Porchlight; see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)). Its background comes from
+[OpenFreeMap](https://openfreemap.org), built on OpenMapTiles with data © OpenStreetMap contributors. The music is Erik
+Satie's Gymnopédie No. 1 (1888, public domain), played by the page itself.
 
 Porchlight is free software under the [GNU General Public License v3.0](LICENSE). Contributions are welcome and
 preferred over forks: see [CONTRIBUTING.md](CONTRIBUTING.md).

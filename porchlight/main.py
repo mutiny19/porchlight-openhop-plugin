@@ -19,6 +19,7 @@ from . import sources
 from . import notes
 from .core import Store
 from .porch import CHANNEL, Api, Porch
+from .mapindex import Feed
 from .regions import Regions
 from .speaker import Speaker
 from .updater import Updater
@@ -113,6 +114,8 @@ class Watcher:
         self._lighting = False
         self.api_base = "http://127.0.0.1:8000"
         self.updater = Updater(data_dir)
+        self.porch_changed = False  # the porch was just lit or turned off: the page is waiting to hear
+        self.mapfeed = Feed(self)   # what the page's map needs: which channel each post belongs to (see mapindex)
 
     # ---- files ----
     @staticmethod
@@ -195,13 +198,15 @@ class Watcher:
     def save(self, force: bool = False) -> None:
         now = time.time()
         # At most one page-data write per 10 s, however busy the channels get (SD card).
+        if self.porch_changed:
+            force, self.porch_changed = True, False
         if force or (self.store.dirty and now - self.last_runtime_write >= 10):
             self.last_runtime_write = now
             view = {**self.store.view(now), "status": self.status, "per_channel": self.store.per_channel,
                     "sources": self._sources_view(), "submissions": self.results, "regions": self.regions.view(),
                     "porch": self.porch.view(), "update": self.updater.view(), "api_base": self.api_base,
                     "bots": self.speaker.bots.view(),
-                    "release": self.release}
+                    "release": self.release, "map": self.mapfeed.view()}
             self._atomic_write(self.runtime_path, view)
             self.latest = view
             self.store.dirty = False
@@ -328,6 +333,7 @@ class Watcher:
         start = self.cursor - 30 if self.cursor else now - float(self.cfg.get("backfill_hours", 48)) * 3600
         recs = self.fetch_since(start)
         recs.sort(key=lambda p: (p.get("timestamp") or 0, p.get("id") or 0))
+        self.mapfeed.heard(recs)
         for rec in recs:
             new = self.store.add(rec)
             if new and new[0] == CHANNEL:
@@ -358,7 +364,7 @@ class Watcher:
         if req.get("action") == "off":
             self.porch.go_dark("Turned off by its owner")
             self.porch.s["done_request"] = rid
-            self.store.dirty = True
+            self.store.dirty = self.porch_changed = True
             return
         if req.get("action") == "remove":
             self.porch.remove()
@@ -375,7 +381,7 @@ class Watcher:
             finally:
                 self.porch.s["done_request"] = rid
                 self._lighting = False
-                self.store.dirty = True
+                self.store.dirty = self.porch_changed = True
 
         threading.Thread(target=work, name="light-porch", daemon=True).start()
 
@@ -448,6 +454,7 @@ def main() -> None:
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
     log.info("Porchlight starting, data=%s", data)
+    threading.Thread(target=w.mapfeed.run, name="map-index", daemon=True).start()
     w.run()
 
 

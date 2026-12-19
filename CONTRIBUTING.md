@@ -33,6 +33,8 @@ the agent and asks it to help you bring your work here.
 ## A good pull request
 
 - Tests pass: `.venv/bin/python -m pytest -q` (no radio, network or openHop needed).
+- If you changed the page (`plugin/ui`), run `python tools/compress_ui.py` to rewrite the gzip copies openHop serves, and note any
+  change of direction in [docs/INTERFACE.md](docs/INTERFACE.md).
 - If you changed any text Porchlight sends, regenerate the message guide: `python tools/messages.py > docs/MESSAGES.md`.
 - One change per pull request, with a line in [CHANGELOG.md](CHANGELOG.md).
 - Never include an API token, a password, or anyone's personal details.
