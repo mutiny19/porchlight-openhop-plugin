@@ -805,13 +805,16 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
   // "Weather Bot, EchoBot" -> ["Weather Bot", "EchoBot"]: names as they appear on the mesh, no duplicates, at most 50
   const botNames = (text) => [...new Map(String(text || "").split(",").map((n) => n.trim()).filter(Boolean)
     .map((n) => [n.toLowerCase(), n.slice(0, 40)])).values()].slice(0, 50);
+  // What was typed for Region scope, as it is saved: trimmed, without one leading '#'. A '#' with no name after it
+  // stays a '#': only a blank field may come out blank, or Save would clear the region without checking anything.
+  function scopeTyped(v) { const raw = String(v || "").trim(), name = raw.replace(/^#(?!#)/, ""); return name || raw; }
   function porchFields() {
     return { area: $("p-area").value.trim(),
       top_count: clamp($("p-top-count").value, 3, 10, 4), top_hours: clamp($("p-top-hours").value, 6, 168, 168),
       max_reply_hops: Math.floor(clamp($("p-max-hops").value, 0, 8, 4) / 2) * 2,
       max_parts_per_answer: clamp($("p-max-parts").value, 1, 4, 3),
       announce_per_hour: clamp($("p-ann-hour").value, 1, 4, 2), announce_per_day: clamp($("p-ann-day").value, 1, 12, 6),
-      region_scope: $("p-scope").value.trim().replace(/^#(?!#)/, ""),  // one optional '#': "##in" stays and is refused
+      region_scope: scopeTyped($("p-scope").value),  // one optional '#': "##in" stays and is refused, and so does "#"
       ignore_names: botNames($("p-bots").value), detect_bots: $("p-bot-traffic").value !== "include", announce: $("p-announce").checked, answers_saved: true };
   }
   function fillPorchFields(cur) {
@@ -853,17 +856,22 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     return "";
   }
   // </porch-form>
+  // <porch-save> (tests press these buttons in node)
+  // Why the Region scope in the form can't be saved, or "": checked against openHop's version now, not one the
+  // backend read earlier. Every button that writes the form goes through this, so nothing typed there is saved unchecked.
+  async function scopeProblemNow(scope) {
+    if (!scope) return "";
+    let version = repeaterVersion || (data && data.porch && data.porch.repeater_version) || null;
+    try { version = String((await api("/api/stats") || {}).version || "") || version; }
+    catch (e) { if (e.signin) throw e; }
+    return scopeError(scope, version);
+  }
   $("porch-save").onclick = async () => {
     const note = $("porch-note"); note.classList.remove("bad"); note.textContent = "";
     try {
       const next = { ...(await readSettings()), ...porchFields() };
-      if (next.region_scope) {  // checked against openHop's version now, not one the backend read earlier
-        let version = repeaterVersion || (data && data.porch && data.porch.repeater_version) || null;
-        try { version = String((await api("/api/stats") || {}).version || "") || version; }
-        catch (e) { if (e.signin) throw e; }
-        const bad = scopeError(next.region_scope, version);
-        if (bad) throw new Error(bad);
-      }
+      const bad = await scopeProblemNow(next.region_scope);
+      if (bad) throw new Error(bad);
       await saveSettings(next); fillPorchFields(next);  // show what was saved (a count below 3 is saved as 3)
       note.textContent = "Saved. Used from the next answer on.";
     }
@@ -876,13 +884,18 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
     const note = $("porch-note"); note.classList.remove("bad"); note.textContent = "";
     try {
       let cur = await readSettings();
+      // Light the porch saves the form too, so the same check applies: a region that can't be used lights nothing
+      // and writes nothing. Turn off and Remove must always work, so they leave the saved region as it is instead.
+      const fields = porchFields(), bad = await scopeProblemNow(fields.region_scope);
+      if (bad && action === "light") throw new Error(bad);
+      if (bad) fields.region_scope = cur.region_scope || "";
       if (action === "light" && !cur.api_token) { note.textContent = "Connecting to openHop…"; cur = await connect(cur); }
       // ids only go up: the backend acts on a request only if it is newer than the last one it handled, so a Save
       // that finishes late (writing back an older request) can't undo a Turn off
       const seen = Math.max(Number((cur.light_request || {}).id) || 0, Number(((data && data.porch) || {}).done_request) || 0);
       const id = String(Math.max(Date.now(), seen + 1));
       pendingRequest = { id, action };
-      await saveSettings({ ...cur, ...porchFields(), light_request: { id, action } });
+      await saveSettings({ ...cur, ...fields, light_request: { id, action } });
       note.textContent = { light: "Lighting… this takes a few seconds", off: "Turning off…", remove: "Removing the companion…" }[action];
       if (action === "remove") await finishRemove(id, note);
     } catch (e) {
@@ -890,6 +903,7 @@ label.field select { font: inherit; padding: 8px; border-radius: 8px; }
       note.textContent = `Didn't work: ${e.message}`; note.classList.add("bad");
     }
   }
+  // </porch-save>
   $("open-porch").onclick = async () => {
     if (!validToken()) { showSignedOut(); return; }
     try {

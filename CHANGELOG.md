@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.14.4
+
+Two more ways a post could go out unscoped without warning, found in the openHop catalogue review of 0.14.3. Nothing
+else changes.
+
+- **Save checks what was typed, not what was left after tidying it.** The form removed a leading `#` before Save
+  looked at it, so a lone `#` arrived as blank, skipped the check 0.14.3 added and cleared the region. The form now
+  keeps a `#` that has no name after it, so Save refuses it, writes nothing, and the region already saved stays in
+  effect. **Light the porch** saves the form too and now makes the same check. **Turn off** and **Remove** always
+  work: if what is typed isn't a region they leave the saved region as it is.
+- **A version read belongs to the Repeater it was asked of.** An answer to `/api/stats` from the Repeater before,
+  arriving after `api_base` or the token changed, was stored as the new Repeater's version, and the reply that had
+  been waiting for it went out. The version is now remembered together with the address and token it came from. A
+  late answer is not used, the reply that was waiting for it is not sent, and a scoped post goes only to the
+  Repeater whose version was just checked.
+- **Every scoped post asks the Repeater at that moment.** The version was remembered for ten minutes; now nothing
+  remembered decides whether a scoped post goes out. With a region set, the Repeater is asked its version on the
+  same connection, right before the post (twice per post: before waiting for quiet air and at the moment of
+  sending). If it can't be read just then, the post isn't sent. A porch with no region asks nothing, as before.
+
 ## 0.14.3
 
 Two ways a post could still go out unscoped without warning, found in the openHop catalogue review of 0.14.2. Both are
