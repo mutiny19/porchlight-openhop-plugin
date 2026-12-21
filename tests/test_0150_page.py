@@ -56,3 +56,10 @@ def test_a_dark_porch_does_not_list_the_steps_that_lit_it():
 
 def test_a_removal_that_left_the_access_token_says_so():
     assert "press Remove again to take it away too" in PAGE
+
+
+def test_on_a_phone_the_layer_bar_scrolls_and_the_timeline_chart_is_drawn():
+    phone = PAGE[PAGE.index("@media (max-width:760px) {\n    :root"):PAGE.index("@media (prefers-reduced-motion")]
+    assert "#layers .btn { flex:none; white-space:nowrap;" in phone and "#time .seg .btn { flex:1; white-space:nowrap; }" in phone
+    # the timeline is part of the sheet there, so "tucked away" on a wide screen must not leave its chart blank
+    assert '(AWAY.time && !matchMedia("(max-width:760px)").matches)' in PAGE

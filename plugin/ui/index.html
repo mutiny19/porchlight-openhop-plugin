@@ -288,7 +288,10 @@
     #grab { display:block; width:100%; height:20px; border:0; background:none; cursor:grab; touch-action:none; padding:0; flex:none; }
     #grab::before { content:""; display:block; width:40px; height:4px; border-radius:2px; background:var(--mute); margin:8px auto 0; opacity:.6; }
     #sign { padding-top:4px; }
-    #layers { top:12px; left:12px; right:12px; overflow-x:auto; }
+    #layers { top:12px; left:12px; right:12px; overflow-x:auto; scrollbar-width:none; }
+    #layers::-webkit-scrollbar { display:none; }
+    #layers .btn { flex:none; white-space:nowrap; padding:0 10px; font-size:13px; }
+    #time .top { flex-wrap:wrap; row-gap:6px; } #time .seg { margin-left:0; width:100%; } #time .seg .btn { flex:1; white-space:nowrap; }
     #time { position:static; width:auto; border-radius:0; box-shadow:none; background:none; -webkit-backdrop-filter:none; backdrop-filter:none;
       border-bottom:1px solid var(--rule); padding:8px 16px; }
     #timeTab, #railTab, #railFold, #timeFold { display:none !important; }
@@ -2332,7 +2335,7 @@ function drawHist() {
   $("winText").textContent = windowText(); $("winSub").textContent = tot == null ? "" : `${plural(tot, "post")} by people`;
   for (const b of document.querySelectorAll("#periods button")) b.setAttribute("aria-pressed", String(+b.dataset.h === S.hours));
   if (!replayTimer) { $("badge").hidden = !inPast(); if (inPast()) { $("badgeText").textContent = `Looking back: ${windowText()}`; $("badgeBtn").textContent = "Back to now"; } }
-  if (!PULSE || AWAY.time || !hist.clientWidth) return;
+  if (!PULSE || (AWAY.time && !matchMedia("(max-width:760px)").matches) || !hist.clientWidth) return;
   const r = devicePixelRatio || 1, w = hist.clientWidth, h = hist.clientHeight; hist.width = w * r; hist.height = h * r;
   const c = hist.getContext("2d"); c.scale(r, r); c.clearRect(0, 0, w, h);
   const a = allBins(), B = 4, bins = []; for (let i = 0; i < a.length; i += B) bins.push(sum(a.slice(i, i + B)));
