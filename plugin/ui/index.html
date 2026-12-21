@@ -489,7 +489,7 @@
   // <token-lifecycle> (tests/test_ui_tokens.py runs this block in node against a fake openHop API)
   // This token has administrator-level access, so it is never forgotten while openHop may still accept it: its id
   // stays in the settings until openHop confirms the token is gone.
-  const TOKEN_NAME = PLUGIN;  // each porch plugin has its own token
+  const TOKEN_NAME = "porchlight";
   const sleep = (ms) => new Promise((ok) => setTimeout(ok, ms));
   const deleteToken = (id) => api(`/api/auth/tokens/${encodeURIComponent(id)}`, { method: "DELETE" });
   async function readSettings() { const r = await api(`/api/plugins/settings?id=${encodeURIComponent(PLUGIN)}`); return r.config || r; }
@@ -631,12 +631,13 @@
     return false;
   }
   function scopeError(scope, version) {
-    const name = String(scope || "").trim().replace(/^#/, "");
-    if (!name) return "";
+    // Only a blank field clears the region: "#" with no name is refused like anything else that isn't a region.
+    const raw = String(scope || "").trim(), name = raw.replace(/^#/, "");
+    if (!raw) return "";
     if (name.startsWith("$"))
       return `Region scope "${name.slice(0, 30)}" is a private region: its keys aren't public, so Porchlight can't use it. Use a public region, or leave it empty.`;
     if (!/^[A-Za-z0-9_-]{1,30}$/.test(name))
-      return `Region scope "${name.slice(0, 30)}" isn't a region name: use letters, numbers, - and _ (up to 30 characters), or leave it empty.`;
+      return `Region scope "${(name || raw).slice(0, 30)}" isn't a region name: use letters, numbers, - and _ (up to 30 characters), or leave it empty.`;
     if (tooOld(version))
       return `Region scope needs openHop Repeater 1.1.5 or newer (this one is ${version || "unknown"}). Update openHop to use it, or leave it empty.`;
     return "";
