@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.2 (not released yet)
+
+- **Conversation in `#porchlight` is no longer shown as a question.** Any message there that wasn't from a porch slid
+  out as "Asked in #porchlight", waiting for an answer the porch rightly never gives to chat. The page now uses the
+  porch's own rules for what a request is (a knock, `help`, or one to three `#names` on their own): only those slide
+  out and count as asks; anything else gets a note that fades and its line in the panel. What the porch does on air
+  is unchanged.
+
 ## 0.15.1
 
 Two ways a post could still go out unscoped without warning, found in the openHop catalogue review of 0.14.2. Both are

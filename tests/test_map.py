@@ -266,16 +266,18 @@ def test_a_live_packet_from_openhop_is_placed_and_named(tmp_path):
 def test_a_knock_its_answer_and_what_another_porch_teaches_are_told_apart():
     """The page's biggest moments: who is speaking in #porchlight decides what is shown and drawn."""
     page = PAGE.read_text()
-    a, b = page.index("const talkKind = "), page.index("// what happened lately")
+    a, b = page.index("const asksPorch = "), page.index("// what happened lately")
     src = (page[page.index("// <map-math>"):page.index("// </map-math>")] + page[a:b] + """
       const say = m => [talkKind(m), namesIn(m.text)];
       console.log(JSON.stringify([say({ sender: "Ann", text: "porchlight", path: ["AA"] }), say({ sender: "Ann", text: "#mytown", path: [] }),
         say({ sender: "Porchlight", text: "1/3 Busiest: #wx 4", path: null }),
         say({ sender: "Porchlight", text: "#tornadowatch (heard for the first time near Cincinnati, OH)", path: ["AA"] }),
-        say({ sender: "Porchlight", text: "@[Bo] Welcome!", path: ["AA"] })]));""")
+        say({ sender: "Porchlight", text: "@[Bo] Welcome!", path: ["AA"] }),
+        say({ sender: "Ann", text: "is porchlight working tonight?", path: ["AA"] })]));""")
     out = subprocess.run([NODE, "-e", src], capture_output=True, text=True, timeout=30)
     assert out.returncode == 0, out.stderr[-600:]
-    knock, name, mine, taught, other = json.loads(out.stdout)
+    knock, name, mine, taught, other, chat = json.loads(out.stdout)
+    assert chat[0] == ["chat", "Said in #porchlight"]            # conversation is not a knock
     assert knock[0] == ["knock", "Knock at the porch"] and name[0][0] == "knock" and name[1] == ["#mytown"]
     assert mine[0] == ["reply", "Your porch answered"]
     assert taught[0] == ["other", "Learned from the porch near Cincinnati, OH"] and taught[1] == ["#tornadowatch"]

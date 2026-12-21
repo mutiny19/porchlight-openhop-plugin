@@ -82,3 +82,35 @@ def test_what_cannot_be_taken_back_is_asked_for_twice():
     assert "i.oninput = reset" in adder                                      # editing the box starts over
     regions = PAGE[PAGE.index('i.setAttribute("aria-label", "Region names to add")'):PAGE.index('rpc("addRegions", { names })')]
     assert "if (sh.sure !== val)" in regions and "A region name can't be taken back. Press Add again to confirm." in regions
+
+
+@node
+def test_the_page_calls_a_request_what_the_porch_answers_and_nothing_else():
+    """Seen on a real repeater: "Sorry porchlight was pushing updates @[someone]" slid out as "Asked in #porchlight",
+    waiting for an answer the porch rightly never gives. The page now applies the porch's own rules (speaker.py)."""
+    import porchlight.speaker as sp
+    def porch_says(text):   # the same order of tests as Speaker.hear()
+        body = re.sub(r"^@\[porchlight\]\s*", "", text.strip(), flags=re.I)
+        if sp.Speaker.looks_like_a_porch(body):
+            return None
+        low = body.lower()
+        if sp.HELP_RE.match(low):
+            return "help"
+        if sp.KNOCK_RE.match(low):
+            return "knock"
+        k = next((k for k in sorted(sp.KNOCKS, key=len, reverse=True)
+                  if low == k or low.startswith(k + " ") or re.match(re.escape(k) + r"[!?.]+$", low)), None)
+        if k:
+            return "help" if re.match(r"help\b", low[len(k):].strip()) else "knock"
+        return "names" if [n for n in sp.Speaker.bare_names(body) if n != sp.CHANNEL] else None
+    said = ["porchlight", "Porchlight", "porchlight!", "knock", "knock knock", "knock it off", "help", "!help", "/help", "porchlight help",
+            "porchlight regions", "porchlight region in", "porch light", "#porchlight", "#mytown", "#mytown, #wx #echo", "#a #b #c #d",
+            "@[Porchlight] porchlight", "Sorry porchlight was pushing updates @[Towtkguy18]", "is porchlight working?", "thanks!",
+            "anyone on #wx tonight?", "@[Bo] Welcome! Active near here: #wx", "2/3 #echo 8", "#wx (heard for the first time near X)", "#2", ""]
+    a, b = PAGE.index("const asksPorch = "), PAGE.index("const talkKind = ")
+    got = js(f"(() => {{ {PAGE[a:b]} return {json.dumps(said)}.map(asksPorch); }})()")
+    assert got == [porch_says(t) for t in said]
+    assert got[said.index("Sorry porchlight was pushing updates @[Towtkguy18]")] is None and got[0] == "knock"
+    # conversation gets a note, not the slide-out, and isn't counted as an ask
+    assert 'if (kind === "chat") { note(' in PAGE and '["chat", "Said in #porchlight"]' in PAGE
+    assert 'talkKind(m)[0] === "knock"' in PAGE

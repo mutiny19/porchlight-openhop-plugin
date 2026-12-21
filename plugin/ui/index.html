@@ -1893,7 +1893,7 @@ function renderDoing() {
   const d = $("doing"); if (!d) return;
   if (!(OWNER && OWNER.signedIn && OWNER.channels)) { d.hidden = true; return; }
   const p = OWNER.porch || {}, now = Date.now() / 1000, all = porchMsgs().slice().sort((a, b) => b.t - a.t), day = all.filter(m => now - m.t < 86400);
-  const mine = day.filter(m => m.sender === "Porchlight" && m.path == null), others = day.filter(m => m.sender === "Porchlight" && m.path != null), asks = day.filter(m => m.sender !== "Porchlight");
+  const mine = day.filter(m => m.sender === "Porchlight" && m.path == null), others = day.filter(m => m.sender === "Porchlight" && m.path != null), asks = day.filter(m => m.sender !== "Porchlight" && talkKind(m)[0] === "knock");
   d.hidden = false; d.replaceChildren();
   const t = el("span", "t"); t.append("Your porch in #porchlight", el("span", "", `${plural(asks.length, "ask")} · ${plural(mine.length, "answer")} today`)); d.append(t);
   const lead = el("span", "l");
@@ -2814,8 +2814,23 @@ function porchMoments() {
 // The porch exists for this, so it is the biggest thing on the page while it happens: what someone asked in
 // #porchlight, drawn along the way it came, and what the porch said back, going out from the house.
 const talkSeen = new Set(); let talkReady = false;
+// What the porch takes as a request, by the rules it answers by (speaker.py hear()): help, a knock, or one to three
+// #names on their own. Anything else said in #porchlight is conversation: the porch stays quiet, so the page must
+// not call it a question or wait for an answer to it.
+const asksPorch = text => {
+  const body = String(text || "").trim().replace(/^@\[porchlight\]\s*/i, ""), low = body.toLowerCase();
+  if (/^@\[/.test(body) || /^\d{1,2}\/\d{1,2} /.test(body) || /^(#[a-z0-9][a-z0-9_-]{0,40})\s*\(.*\)\s*$/i.test(body)) return null;   // a porch's kind of post
+  if (/^[!/]?help[!?.]*$/.test(low)) return "help";
+  if (/^knock(?:[\s,.!]+knock)?[\s!?.]*$/.test(low)) return "knock";
+  for (const k of ["porch light", "#porchlight", "porchlight"])
+    if (low === k || low.startsWith(k + " ") || (low.startsWith(k) && /^[!?.]+$/.test(low.slice(k.length)))) return /^help\b/.test(low.slice(k.length).trim()) ? "help" : "knock";
+  const words = body.replace(/,/g, " ").split(/\s+/).filter(Boolean).map(w => w.replace(/^[.!?;:]+|[.!?;:]+$/g, "").toLowerCase());
+  if (words.length >= 1 && words.length <= 3 && words.every(w => /^#(?=[a-z0-9_-]*[a-z])[a-z0-9][a-z0-9_-]{0,30}$/.test(w)) && words.some(w => w !== "#porchlight")) return "names";
+  return null;
+};
 const talkKind = m => {
-  if (m.sender !== "Porchlight") return /^\s*(porchlight|knock)\b/i.test(m.text) ? ["knock", "Knock at the porch"] : /^\s*#/.test(m.text) ? ["knock", "A channel name for the porch"] : ["knock", "Asked in #porchlight"];
+  if (m.sender !== "Porchlight") { const a = asksPorch(m.text);
+    return a === "knock" ? ["knock", "Knock at the porch"] : a === "names" ? ["knock", "A channel name for the porch"] : a === "help" ? ["knock", "Asked in #porchlight"] : ["chat", "Said in #porchlight"]; }
   if (m.path == null) return ["reply", "Your porch answered"];
   const area = MM.areaOf(m.text), names = namesIn(m.text);   // another porch: the channel names it says are names this porch now tries
   return ["other", names.length ? `Learned from the porch${area ? " near " + area : " nearby"}` : `Another porch answered${area ? " near " + area : ""}`];
@@ -2841,6 +2856,8 @@ function porchTalk() {   // called whenever the plugin's data changes
 let knockNow = null, splashTick = null;
 function splashTalk(m) {
   const [kind, title] = talkKind(m), path = (m.path || []).map(String), glow = THEMES[theme].glow, learned = kind === "other" ? namesIn(m.text) : [];
+  // Conversation isn't a knock: it gets a note that fades and its line in the panel, not the slide-out and no "waiting".
+  if (kind === "chat") { note(`${title}${m.sender ? ", by " + m.sender : ""}: ${m.text}`); moment("chat", String(m.text).slice(0, 90), `${m.sender || "Someone"} in #porchlight:`); return; }
   note(kind === "knock" ? `${title}${m.sender ? ", from " + m.sender : ""}: ${m.text}` : kind === "reply" ? `Your porch answered: ${m.text}` : `${title}${learned.length ? ": " + learned.join(", ") : ""}`);
   const showing = knockNow && !$("splash").hidden && !$("splash").classList.contains("out") && Date.now() - knockNow.last < 180000;
   if (kind === "knock" || !showing) knockNow = { lead: m, kind, title, said: [], at: Date.now(), last: Date.now() };
