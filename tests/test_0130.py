@@ -319,7 +319,7 @@ def test_the_page_data_shows_the_version_it_checked(tmp_path):
     assert (v["repeater_version"], v["scope_problem"]) == ("1.1.5.dev0", None)
 
 
-@pytest.mark.parametrize("setting", ["", "   ", "#", None])
+@pytest.mark.parametrize("setting", ["", "   ", None])
 @pytest.mark.parametrize("version", ["1.1.4", "1.1.5", None])
 def test_a_blank_scope_sends_a_plain_flood_on_any_repeater(tmp_path, setting, version):
     p = scoped_porch(tmp_path, version, region_scope=setting)
@@ -328,7 +328,7 @@ def test_a_blank_scope_sends_a_plain_flood_on_any_repeater(tmp_path, setting, ve
     assert p.api.stats_reads == 0  # openHop isn't asked for its version when no region is set
 
 
-@pytest.mark.parametrize("setting", ["east!", "not a region", "x" * 31, "in/out", "é", "##in", "#in#", "in.east"])
+@pytest.mark.parametrize("setting", ["east!", "not a region", "x" * 31, "in/out", "é", "##in", "#in#", "in.east", "#", " # ", "#  "])
 @pytest.mark.parametrize("version", ["1.1.4", "1.1.5"])
 def test_an_invalid_scope_sends_nothing(tmp_path, setting, version):
     p = scoped_porch(tmp_path, version, region_scope=setting)

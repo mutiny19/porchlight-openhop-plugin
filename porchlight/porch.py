@@ -116,14 +116,17 @@ def scope_problem(name, repeater_version) -> str | None:
     """Why a region_scope setting can't be honoured, or None when it can: blank (posts reach every repeater) or a
     valid region on a Repeater that sends scoped posts. Porchlight sends nothing while there is a problem, so an owner
     who chose a region never has posts go out unscoped without knowing."""
-    name = scope_name(name)
-    if not name:
+    # Only a blank field clears the region. "#" with no name after it is an entry like any other that isn't a region:
+    # it must not quietly mean "no region" and let posts out unscoped (catalogue review of 0.14.2).
+    raw = str(name or "").strip()
+    if not raw:
         return None
+    name = scope_name(raw)
     if name.startswith("$"):
         return (f"Region scope '{name[:30]}' is a private region: its keys aren't public, so Porchlight can't use it. "
                 "Clear it, or use a public region. Porchlight sends nothing until then")
     if not SCOPE_RE.match(name):
-        return (f"Region scope '{name[:30]}' isn't a region name (letters, numbers, - and _, up to 30 characters): "
+        return (f"Region scope '{(name or raw)[:30]}' isn't a region name (letters, numbers, - and _, up to 30 characters): "
                 "correct it or clear it. Porchlight sends nothing until then")
     rel = release(repeater_version)
     if rel is None or rel < SCOPE_MIN_REPEATER:
@@ -177,6 +180,12 @@ class Porch:
             os.replace(tmp, self.path)
 
     def configure(self, cfg: dict, api: Api | None) -> None:
+        # Another address or token may be another Repeater: what was read from the last one says nothing about this
+        # one. Forget its version, so the next post first asks the new one whether it sends scoped posts at all
+        # (catalogue review of 0.14.2: a 1.1.4 behind a new api_base was still taken for the 1.1.5 before it).
+        old = self.api
+        if (getattr(old, "base", None), getattr(old, "token", None)) != (getattr(api, "base", None), getattr(api, "token", None)):
+            self._rv = (None, 0.0)
         self.cfg, self.api = cfg, api
 
     @property
@@ -283,7 +292,7 @@ class Porch:
         """Why the owner's Region scope can't be honoured right now (scope_problem()), or None. openHop is only asked
         for its version when a region is set."""
         name = self.cfg.get("region_scope")
-        if not scope_name(name):
+        if not str(name or "").strip():
             return None
         return scope_problem(name, self.repeater_version())
 

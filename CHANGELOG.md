@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.3
+
+Two ways a post could still go out unscoped without warning, found in the openHop catalogue review of 0.14.2. Both are
+in every release since Region scope was added (0.13.0). Nothing else changes.
+
+- **Only a blank field clears Region scope.** A lone `#` used to be read as blank: Save reported success, the region
+  was cleared and the next post went out unscoped. It is now an entry like any other that isn't a region: Save refuses
+  it, and one already stored stops all posts, with the reason on the porch page, until it is corrected or cleared.
+  `#east` still works as `east`.
+- **Another `api_base` is another Repeater.** Porchlight remembered the Repeater's version for ten minutes, so after
+  `api_base` (or the token) changed, a 1.1.4 Repeater was still taken for the 1.1.5 before it and got a scoped post
+  it sends unscoped. The remembered version is now dropped when the address or token changes, and the new Repeater is
+  asked for its own before anything is sent; if it can't be read, nothing is sent.
+
 ## 0.14.2
 
 Region names checked against MeshCore's own rule (`RegionMap::is_name_char` in meshcore-dev/MeshCore).
