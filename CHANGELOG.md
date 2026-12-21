@@ -63,6 +63,9 @@ How it is built, for anyone reviewing it:
   seconds is 50 to 90 KB and is capped, so it does not grow with how busy the mesh is. The rest of that data is
   unchanged from 0.14.2 and grows with how many channels the repeater has heard: about 200 KB on a two-week-old
   install with 52 channels, about 900 KB on one that has heard 262.
+- **What the page lets in.** A hashtag name or extra name typed in is held to the rule the porch already applies to
+  names sent on air (letters, numbers, `-` and `_`, at least one letter), and a name source must be the `https`
+  address of a `.json`, `.txt` or `.txt.gz` list. Neither can be taken back, so one bad entry adds nothing.
 - **Ships with MapLibre GL JS 4.7.1** (3-Clause BSD), with its licence text; see `THIRD-PARTY-LICENSES.md`.
 - The page follows the openHop dashboard's colours and type. Amber stays the porch light.
 

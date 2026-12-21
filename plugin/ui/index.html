@@ -706,6 +706,14 @@
     return { id };
   }
   const tagList = (a) => [...new Set((Array.isArray(a) ? a : []).map((x) => "#" + String(x).trim().replace(/^#+/, "").toLowerCase()).filter((x) => x.length > 1))];
+  // The rule the porch already applies to a name sent in on air (HASHTAG_RE in core.py). Names can't be taken back,
+  // so a slip of the keyboard must not get in: one bad name and nothing is added.
+  const TAG_OK = /^#(?=[a-z0-9_-]*[a-z])[a-z0-9][a-z0-9_-]{0,30}$/;
+  const checkedTags = (a) => {
+    const names = tagList(a), bad = names.find((n) => !TAG_OK.test(n));
+    if (bad) throw new Error(`"${bad.slice(0, 32)}" isn't a channel name: use letters, numbers, - and _ (up to 31 characters, at least one letter). Nothing was added.`);
+    return names;
+  };
   async function ask(m) {
     if (m.what === "messages") {
       const c = ((data && data.channels) || []).find((x) => x.key === m.key || x.name === m.key);
@@ -724,14 +732,16 @@
     // Names are only ever added (a name is just something to try; a channel shows once it is heard), and so are the
     // sources they come from. A private channel's key is the owner's secret, so that can be taken away again.
     if (m.what === "addNames") {
-      const cur = await readSettings(), names = tagList(m.names);
+      const names = checkedTags(m.names);
       if (!names.length) throw new Error("Type a channel name, like #mytown");
+      const cur = await readSettings();
       cfg = await saveSettings({ ...cur, hashtags: [...new Set([...(cur.hashtags || []), ...names])] }); cfgAt = Date.now();
       return { names };
     }
     if (m.what === "addGuesses") {
-      const cur = await readSettings(), names = tagList(m.names);
+      const names = checkedTags(m.names);
       if (!names.length) throw new Error("Type a name to try, like #mytown-wx");
+      const cur = await readSettings();
       cfg = await saveSettings({ ...cur, guesses: [...new Set([...(cur.guesses || []), ...names])] }); cfgAt = Date.now();
       return { names };
     }
@@ -751,7 +761,11 @@
       let url = String(m.url || "").trim();
       if (!url) throw new Error("Type the list's web address");
       if (!/^https?:\/\//i.test(url)) url = "https://" + url;
-      let host; try { host = new URL(url).host; } catch { throw new Error("That isn't a web address"); }
+      // A source can't be taken back either, so only a real address of a list gets in.
+      let host; try { host = /\s/.test(url) ? "" : new URL(url).host; } catch { host = ""; }
+      if (!host || !host.includes(".")) throw new Error("That isn't a web address. Nothing was added.");
+      if (!/^https:\/\//i.test(url)) throw new Error("The address must start with https://. Nothing was added.");
+      if (!/\.(json|txt|txt\.gz)(\?.*)?$/i.test(new URL(url).pathname + new URL(url).search)) throw new Error("A list's address ends in .json, .txt or .txt.gz. Nothing was added.");
       const cur = await readSettings(), list = cur.name_sources || [];
       const type = /\/index\.json(\?|$)/i.test(url) ? "index" : /\.json(\?|$)/i.test(url) ? "catalog" : "list";
       if (!list.some((x) => x.url === url)) { cfg = await saveSettings({ ...cur, name_sources: [...list, { name: host, type, url, every_hours: 24 }] }); cfgAt = Date.now(); }
@@ -2812,7 +2826,8 @@ function porchTalk() {   // called whenever the plugin's data changes
   const msgs = porchMsgs().slice().sort((a, b) => a.t - b.t), fresh = [];
   for (const m of msgs) { const k = `${m.t}|${m.sender}|${m.text}`; if (!talkSeen.has(k)) { talkSeen.add(k); fresh.push(m); } }
   if (!talkReady) { talkReady = msgs.length > 0 || !!(OWNER && OWNER.channels); return; }   // what was said before the page opened isn't news
-  for (const m of fresh.slice(-6)) splashTalk(m);
+  // Lighting the porch or naming a channel reads older messages in: those are history, not something happening now.
+  for (const m of fresh.slice(-6)) if (Date.now() / 1000 - m.t < 300) splashTalk(m);
 }
 // The slide-out beside the panel: everything about one knock, and what is said back, as it happens.
 let knockNow = null, splashTick = null;
@@ -2872,6 +2887,7 @@ function drawSplash() {
     for (const a of mine) { const d = el("div", "a"); d.append(a.m.text, el("small", "", `${Math.max(0, Math.round(a.m.t - m.t))} s after the knock`)); sec.append(d); }
     if (!mine.length) { const w = el("div", "wait"), hops = (m.path || []).length, waited = (Date.now() - k.at) / 1000;
       if (!p.lit) w.append("The porch is dark, so it stays quiet.");
+      else if (p.lit_at && m.t < p.lit_at) w.append("The porch was dark when this came in, so it stayed quiet.");
       else if (max != null && hops > max) { w.append(`Beyond the porch's reach: this came ${plural(hops, "hop")} and the brightness is set to ${max}. `); const b = btn("", "", "Change", () => open({ kind: "home" })); w.append(b); }
       else if (others.length) w.append("Another porch answered first, so yours stays quiet: one question gets one answer.");
       else if (waited < 45) w.append(el("i"), "Waiting for the porch to answer…");
@@ -2891,7 +2907,7 @@ function hideSplash() { const box = $("splash"); clearInterval(splashTick); if (
     let at = 0, m;
     while ((m = re.exec(text))) {
       if (m.index > at) out.push(document.createTextNode(text.slice(at, m.index)));
-      if (m[1] != null) out.push(el("strong", "", m[1]));
+      if (m[1] != null) { const b = el("strong"); b.append(...inline(m[1])); out.push(b); }
       else if (m[2] != null) out.push(el("code", "", m[2]));
       else { const a = el("a", "", m[3]); a.href = m[4]; a.target = "_blank"; a.rel = "noopener"; out.push(a); }
       at = re.lastIndex;
@@ -3006,9 +3022,11 @@ SHEETS.home = () => {
     const st = q("#porch-state");
     st.textContent = !OWNER.signedIn ? "Sign-in ran out. Sign in to openHop again." : p.lit ? (p.scope_problem ? `Lit near ${p.area}, but sending nothing: ${p.scope_problem}`
       : `Lit near ${p.area}${p.lit_at ? ", since " + agoText(p.lit_at) : ""}` + (air.busy ? ` · the mesh is busy (${air.heard_1m} packets in the last minute): holding back` : ""))
-      : `Dark: ${p.reason || "not lit yet"}`;
+      : `Dark: ${p.reason || "not lit yet"}` + (/companion removed/.test(p.reason || "") && !OWNER.needsConnect
+        ? ". Porchlight's access to openHop is still there: press Remove again to take it away too, or Light the porch to use it again" : "");
     st.className = "porch-state" + (p.lit && !p.scope_problem ? "" : " dark");
-    q("#porch-steps").replaceChildren(...(p.steps || []).map(x => el("li", x.ok ? "" : "bad", x.text)));
+    const steps = p.steps || [], showSteps = p.lit || busyNow || steps.some(x => !x.ok);
+    q("#porch-steps").replaceChildren(...(showSteps ? steps : []).map(x => el("li", x.ok ? "" : "bad", x.text)));
     const bots = OWNER.bots || {}, why = { name: "name", posts: "automatic posts", loop: "fired at our posts" };
     q("#p-bots-spotted").textContent = !bots.detect ? "" : (bots.spotted || []).length ? "Spotted lately: " + bots.spotted.map(b => `${b.name} (${why[b.why] || b.why})`).join(", ") : "No bots spotted lately.";
     q("#p-area").placeholder = p.auto_area ? `Looked up: ${p.auto_area}` : "Looked up from the repeater's location";
