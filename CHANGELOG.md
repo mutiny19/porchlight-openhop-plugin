@@ -1,12 +1,26 @@
 # Changelog
 
-## 0.15.2 (not released yet)
+## 0.15.2
 
+The Region scope fixes of 0.14.4, found in the openHop catalogue review of 0.14.3, and one fix to the page.
+
+- **Save checks what was typed, not what was left after tidying it.** The form removed a leading `#` before the check
+  looked at it, so a lone `#` arrived as blank and cleared the region. The form now keeps it, so it is refused and
+  nothing is written. **Light the porch** makes the same check. **Turn off** and **Remove** always work and leave the
+  saved region as it is. (On this page Region scope is chosen from a list, so this could only happen to a value
+  handed to the page's code directly; the code is the same as 0.14.4's.)
+- **A version read belongs to the Repeater it was asked of.** An answer to `/api/stats` from the Repeater before,
+  arriving after `api_base` or the token changed, was stored as the new Repeater's version, and the reply that had
+  been waiting for it went out. A late answer is no longer used and that reply is not sent.
+- **Every scoped post asks the Repeater at that moment.** Nothing remembered decides whether a scoped post goes out:
+  with a region set, the Repeater is asked its version right before each post (twice per post), and if it can't be
+  read just then the post isn't sent. A porch with no region asks nothing, as before.
+- **A lit porch that is sending nothing has its way out beside the reason,** in the status line at the top: **Clear
+  the region: post to every repeater**. Updating openHop is the other way out, and then posts resume by themselves.
 - **Conversation in `#porchlight` is no longer shown as a question.** Any message there that wasn't from a porch slid
   out as "Asked in #porchlight", waiting for an answer the porch rightly never gives to chat. The page now uses the
   porch's own rules for what a request is (a knock, `help`, or one to three `#names` on their own): only those slide
-  out and count as asks; anything else gets a note that fades and its line in the panel. What the porch does on air
-  is unchanged.
+  out and count as asks; anything else gets a note that fades and its line in the panel.
 
 ## 0.15.1
 

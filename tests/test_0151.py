@@ -94,11 +94,11 @@ def test_a_changed_token_is_treated_the_same_way(tmp_path):
     assert p.say("two") is False and again.bodies == [] and again.stats_reads == 1
 
 
-def test_saving_other_settings_does_not_ask_openhop_again(tmp_path):
-    """A settings save hands the porch a fresh client for the same Repeater: the version read stays good."""
+def test_saving_other_settings_keeps_the_region_working(tmp_path):
+    """A settings save hands the porch a fresh client for the same Repeater: posts keep their scope."""
     first = Endpoint("http://repeater-a:8000", "1.1.5")
     p = porch(tmp_path, first, region_scope="in")
-    assert p.say("one") and first.stats_reads == 1
+    assert p.say("one")
     same = Endpoint("http://repeater-a:8000", "1.1.5")
     p.configure({"max_posts_per_hour": 30, "region_scope": "in", "top_count": 7}, same)
-    assert p.say("two") and same.bodies[0]["flood_scope_key"] == IN_KEY and same.stats_reads == 0
+    assert p.say("two") and same.bodies[0]["flood_scope_key"] == IN_KEY   # still scoped, asked of the same Repeater

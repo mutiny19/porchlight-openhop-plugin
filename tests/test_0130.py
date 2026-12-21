@@ -386,15 +386,18 @@ def test_clearing_the_scope_or_updating_openhop_resumes_posts(tmp_path):
     p.cfg["region_scope"] = "in"
     assert p.say("hello") is False
     p.api.version = "1.1.5"                         # the owner updates openHop: seen within repeater_version's max_age
-    p._rv = (p._rv[0], 0.0)
+    p._rv = (p._rv[0], 0.0, p._rv[2])
     assert p.say("hello") and p.api.bodies[-1]["flood_scope_key"] == pc.scope_key("in")
 
 
-def test_the_version_is_read_at_most_every_ten_minutes(tmp_path):
+def test_every_scoped_post_asks_the_repeater_and_the_page_asks_at_most_every_ten_minutes(tmp_path):
     p = scoped_porch(tmp_path, "1.1.5", region_scope="in")
     for _ in range(5):
         assert p.say("hello")
-    assert p.api.stats_reads == 1
+    assert p.api.stats_reads == 10   # each post: once before it waits for quiet air, once at the moment of sending
+    for _ in range(20):
+        p.view()                     # the page's data is written every few seconds
+    assert p.api.stats_reads == 10   # and reads nothing more: showing a version is not sending on it
 
 
 @pytest.mark.parametrize("version,old", [("1.1.4", True), ("1.1.5", False), ("1.1.5.dev0", False), ("v1.1.6", False),

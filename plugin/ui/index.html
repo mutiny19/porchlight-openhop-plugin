@@ -595,13 +595,16 @@
   // "Weather Bot, EchoBot" -> ["Weather Bot", "EchoBot"]: names as they appear on the mesh, no duplicates, at most 50
   const botNames = (text) => [...new Map(String(text || "").split(",").map((n) => n.trim()).filter(Boolean)
     .map((n) => [n.toLowerCase(), n.slice(0, 40)])).values()].slice(0, 50);
+  // What was typed for Region scope, as it is saved: trimmed, without one leading '#'. A '#' with no name after it
+  // stays a '#': only a blank field may come out blank, or Save would clear the region without checking anything.
+  function scopeTyped(v) { const raw = String(v || "").trim(), name = raw.replace(/^#(?!#)/, ""); return name || raw; }
   function porchFields() {
     return { area: $("p-area").value.trim(),
       top_count: clamp($("p-top-count").value, 3, 10, 4), top_hours: clamp($("p-top-hours").value, 6, 168, 168),
       max_reply_hops: Math.floor(clamp($("p-max-hops").value, 0, 8, 4) / 2) * 2,
       max_parts_per_answer: clamp($("p-max-parts").value, 1, 4, 3),
       announce_per_hour: clamp($("p-ann-hour").value, 1, 4, 2), announce_per_day: clamp($("p-ann-day").value, 1, 12, 6),
-      region_scope: $("p-scope").value.trim().replace(/^#(?!#)/, ""),  // one optional '#': "##in" stays and is refused
+      region_scope: scopeTyped($("p-scope").value),  // one optional '#': "##in" stays and is refused, and so does "#"
       ignore_names: botNames($("p-bots").value), detect_bots: $("p-bot-traffic").value !== "include", announce: $("p-announce").checked, answers_saved: true };
   }
   function fillPorchFields(cur) {
@@ -686,29 +689,46 @@
   }
 
   // ---- what the owner asks for ----
+  // <porch-ask> (tests run these in node, as the buttons call them)
   function setForm(form) {
     for (const [id, v] of Object.entries(form || {})) { const f = $(id); if (id === "p-announce") f.checked = !!v; else f.value = String(v == null ? "" : v); }
   }
-  async function checkScope(scope) {
-    if (!scope) return;
+  // Why the Region scope in the form can't be saved, or "": checked against openHop's version now, not one the
+  // backend read earlier. Every button that writes the form goes through this, so nothing in it is saved unchecked.
+  async function scopeProblemNow(scope) {
+    if (!scope) return "";
     let version = repeaterVersion || (data && data.porch && data.porch.repeater_version) || null;
     try { version = String((await api("/api/stats") || {}).version || "") || version; } catch (e) { if (e.signin) throw e; }
-    const bad = scopeError(scope, version);
+    return scopeError(scope, version);
+  }
+  async function savePorch(form) {
+    setForm(form); const next = porchFields(), bad = await scopeProblemNow(next.region_scope);
     if (bad) throw new Error(bad);
+    cfg = await saveSettings({ ...(await readSettings()), ...next }); cfgAt = Date.now(); return {};
+  }
+  // The way out of a region that can't be honoured, in one press. It says what it does: the owner chooses, knowingly,
+  // that the porch's posts go to every repeater again. Nothing else in the settings changes.
+  async function clearScope() {
+    cfg = await saveSettings({ ...(await readSettings()), region_scope: "" }); cfgAt = Date.now(); return {};
   }
   async function porchRequest(action, form) {
     let cur = await readSettings();
+    // Light the porch saves the form too, so the same check applies: a region that can't be used lights nothing
+    // and writes nothing. Turn off and Remove must always work, so they leave the saved region as it is instead.
+    let next = {};
+    if (form) { setForm(form); next = porchFields(); const bad = await scopeProblemNow(next.region_scope);
+      if (bad && action === "light") throw new Error(bad);
+      if (bad) next.region_scope = cur.region_scope || ""; }
     if (action === "light" && !cur.api_token) { toMap({ pl: "note", text: "Connecting to openHop…" }); cur = await connect(cur); }
     // ids only go up: the backend acts on a request only if it is newer than the last one it handled, so a save
     // that finishes late (writing back an older request) can't undo a Turn off
     const seen = Math.max(Number((cur.light_request || {}).id) || 0, Number(((data && data.porch) || {}).done_request) || 0);
     const id = String(Math.max(Date.now(), seen + 1));
-    let next = {};
-    if (form) { setForm(form); next = porchFields(); if (action === "light") await checkScope(next.region_scope); }
     cfg = await saveSettings({ ...cur, ...next, light_request: { id, action } }); cfgAt = Date.now();
     if (action === "remove") { const note = { textContent: "" }; await finishRemove(id, note); cfg = null; return { id, note: note.textContent }; }
     return { id };
   }
+  // </porch-ask>
   const tagList = (a) => [...new Set((Array.isArray(a) ? a : []).map((x) => "#" + String(x).trim().replace(/^#+/, "").toLowerCase()).filter((x) => x.length > 1))];
   // The rule the porch already applies to a name sent in on air (HASHTAG_RE in core.py). Names can't be taken back,
   // so a slip of the keyboard must not get in: one bad name and nothing is added.
@@ -727,11 +747,8 @@
       return { msgs, found: !!c, kind: c ? c.kind : null };
     }
     if (m.what === "connect") { cfg = await connect(); cfgAt = Date.now(); return {}; }
-    if (m.what === "savePorch") {
-      setForm(m.form); const next = porchFields();
-      await checkScope(next.region_scope);
-      cfg = await saveSettings({ ...(await readSettings()), ...next }); cfgAt = Date.now(); return {};
-    }
+    if (m.what === "savePorch") return savePorch(m.form);
+    if (m.what === "clearScope") return clearScope();
     if (m.what === "porch" && ["light", "off", "remove"].includes(m.action)) return porchRequest(m.action, m.form);
     // Names are only ever added (a name is just something to try; a channel shows once it is heard), and so are the
     // sources they come from. A private channel's key is the owner's secret, so that can be taken away again.
@@ -2322,7 +2339,8 @@ function status() {
   const st = $("status"), need = ownerNeeds(), rate = rateHist.length ? rateHist[rateHist.length - 1][1] : 0;
   st.classList.toggle("bad", !!(need && need.bad));
   st.replaceChildren();
-  if (need) st.textContent = need.text;
+  if (need) { st.textContent = need.text;
+    if (need.fix) { const b = btn("", "", need.fix[0], need.fix[1]); b.style.marginTop = "6px"; st.append(el("br"), b); } }   // the way out, beside the reason
   else if (!streamOn) st.textContent = "Can't reach the repeater. Trying again…";
   else {
     const porch = busy ? porchNote.split("…")[0] + "…" : !known ? "" : lit ? `Porch light on${area ? ", answering near " + area : ""}` : "Porch light off";
@@ -2751,7 +2769,7 @@ function ownerNeeds() {
   if (!OWNER.signedIn) return { bad: true, text: "Sign-in ran out. Sign in to openHop again.", link: ["Open openHop", OWNER.dashboard || "/"] };
   if (OWNER.needsConnect) return { bad: OWNER.tokenRefused, text: OWNER.tokenRefused ? "openHop no longer accepts Porchlight's access. Connect again." : "Not connected to this repeater yet.", act: ["Connect", () => rpc("connect")] };
   const p = OWNER.porch || {};
-  if (p.lit && p.scope_problem) return { bad: true, text: p.scope_problem };
+  if (p.lit && p.scope_problem) return { bad: true, text: `Lit, but sending nothing: ${p.scope_problem}`, fix: ["Clear the region: post to every repeater", () => rpc("clearScope").catch(() => {})] };
   if (OWNER.backend) return { bad: true, text: `Porchlight says: ${OWNER.backend}` };
   return null;
 }

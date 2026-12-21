@@ -135,6 +135,11 @@ def scope_problem(name, repeater_version) -> str | None:
     return None
 
 
+def endpoint(api) -> tuple | None:
+    """Which Repeater an API client talks to: its address and token. What is read from one says nothing about another."""
+    return None if api is None else (getattr(api, "base", None), getattr(api, "token", None))
+
+
 def scope_key(name) -> str | None:
     """The flood scope key for an owner's region_scope setting ("in" or "#in"): sha256("#name")[:16], the same
     region key openHop stores. None (a plain flood that reaches every repeater) when empty or not a region name."""
@@ -168,7 +173,8 @@ class Porch:
         self.last_check = 0.0
         self.last_post = 0.0  # when we last transmitted; quiet_air waits for this too
         self._air = {"heard_1m": 0, "lbt_busy_2m": 0, "busy": False, "at": 0.0}  # how busy the mesh is (air())
-        self._rv: tuple = (None, 0.0)  # (openHop Repeater version, when read): repeater_version()
+        # (openHop Repeater version, when read, which Repeater it was read from): repeater_version()
+        self._rv: tuple = (None, 0.0, None)
 
     # ---- state ----
     def _save(self) -> None:
@@ -183,9 +189,8 @@ class Porch:
         # Another address or token may be another Repeater: what was read from the last one says nothing about this
         # one. Forget its version, so the next post first asks the new one whether it sends scoped posts at all
         # (catalogue review of 0.14.2: a 1.1.4 behind a new api_base was still taken for the 1.1.5 before it).
-        old = self.api
-        if (getattr(old, "base", None), getattr(old, "token", None)) != (getattr(api, "base", None), getattr(api, "token", None)):
-            self._rv = (None, 0.0)
+        if endpoint(self.api) != endpoint(api):
+            self._rv = (None, 0.0, endpoint(api))
         self.cfg, self.api = cfg, api
 
     @property
@@ -224,8 +229,10 @@ class Porch:
         try:
             if not self.api or not self.api.token:
                 raise PorchError("Add an openHop API token first")
-            stats = self.api.call("GET", "/api/stats") or {}
-            self._rv = (str(stats.get("version") or "") or None, time.time())
+            api = self.api
+            stats = api.call("GET", "/api/stats") or {}
+            if endpoint(self.api) == endpoint(api):  # not if the address or token changed while it answered
+                self._rv = (str(stats.get("version") or "") or None, time.time(), endpoint(api))
             cfg = stats.get("config") or {}
             rep = cfg.get("repeater") or {}
             lat, lon = float(rep.get("latitude") or 0), float(rep.get("longitude") or 0)
@@ -275,30 +282,51 @@ class Porch:
             log.warning("couldn't match the repeater's path hash mode: %s", e)
 
     def repeater_version(self, max_age: float = 600.0) -> str | None:
-        """openHop Repeater's version from /api/stats, read at most every max_age seconds (an update restarts openHop,
-        so a new version shows within max_age). A failed read keeps the last version known and tries again in a minute."""
-        v, at = self._rv
-        if self.api is None or time.time() - at < max_age:
+        """openHop Repeater's version from /api/stats. For the porch page it is read at most every max_age seconds
+        (a failed read keeps the last one known and tries again in a minute). For a post, max_age is 0: the Repeater
+        is asked there and then, and nothing remembered decides whether a scoped post goes out."""
+        api = self.api
+        asked = endpoint(api)  # the Repeater this read belongs to: its address and token
+        v, at, known = self._rv
+        if known != asked:  # what is remembered was read from another Repeater
+            v, at = None, 0.0
+        if api is None or (max_age > 0 and time.time() - at < max_age):
             return v
         try:
-            v = str((self.api.call("GET", "/api/stats") or {}).get("version") or "") or None
-            self._rv = (v, time.time())
+            v = str((api.call("GET", "/api/stats") or {}).get("version") or "") or None
+            read_at = time.time()
         except Exception as e:
             log.warning("couldn't read openHop's version: %s", e)
-            self._rv = (v, time.time() - max_age + 60)
+            if max_age <= 0:
+                # asked for a post: a version that couldn't be read just now is unknown, whatever was read before.
+                # The page shows that too, and the next look a minute on asks again.
+                if endpoint(self.api) == asked:
+                    self._rv = (None, time.time() - 600.0 + 60, asked)
+                return None
+            read_at = time.time() - max_age + 60
+        if endpoint(self.api) != asked:
+            # The address or token changed while this answer was on its way: it is the Repeater before's. It must not
+            # become this one's version, and the post that was waiting for it gets "unknown", which sends nothing
+            # (catalogue review of 0.14.3: a held-back 1.1.5 answer overwrote the 1.1.4 just read).
+            log.info("openHop's version arrived after its address or token changed: not used")
+            return None
+        self._rv = (v, read_at, asked)
         return v
 
-    def scope_problem(self) -> str | None:
+    def scope_problem(self, now: bool = False) -> str | None:
         """Why the owner's Region scope can't be honoured right now (scope_problem()), or None. openHop is only asked
-        for its version when a region is set."""
+        for its version when a region is set. now: ask the Repeater this moment (a post is about to be sent)."""
         name = self.cfg.get("region_scope")
         if not str(name or "").strip():
             return None
-        return scope_problem(name, self.repeater_version())
+        if not SCOPE_RE.match(scope_name(name)) or scope_name(name).startswith("$"):
+            return scope_problem(name, None)  # not a region at all: no need to ask openHop anything
+        return scope_problem(name, self.repeater_version(0.0) if now else self.repeater_version())
 
     def _scope_blocks(self, text: str) -> bool:
-        """True (and the reason logged once and kept for the page) when the Region scope setting stops all sending."""
-        problem = self.scope_problem()
+        """True (and the reason logged once and kept for the page) when the Region scope setting stops all sending.
+        Every post asks the Repeater its version at this moment: what was read earlier never lets a scoped post out."""
+        problem = self.scope_problem(now=True)
         if problem and self.s.get("scope_problem") != problem:
             log.warning("porch: not sending, %s", problem)
         if problem != self.s.get("scope_problem"):
@@ -538,12 +566,18 @@ class Porch:
                     return False
                 if self._scope_blocks(text):  # the setting changed during the quiet wait
                     return False
+                api = self.api
+                scope = scope_key(self.cfg.get("region_scope"))
+                if scope and self._rv[2] != endpoint(api):
+                    # a scoped post goes only to the Repeater whose version was just checked, never to one that
+                    # took its place in between
+                    log.info("porch: openHop's address or token changed before sending, dropping %r", text[:40])
+                    return False
                 try:
                     body = {"channel_idx": SLOT, "text": text, "companion_name": IDENTITY}
-                    scope = scope_key(self.cfg.get("region_scope"))
                     if scope:  # the owner chose a region: only repeaters carrying it relay the post
                         body["flood_scope_key"] = scope
-                    out = self.api.call("POST", "/api/companion/send_channel_message", body)
+                    out = api.call("POST", "/api/companion/send_channel_message", body)
                     ok = bool((out or {}).get("sent"))
                 except Exception as e:
                     log.warning("porch send failed: %s", e)
