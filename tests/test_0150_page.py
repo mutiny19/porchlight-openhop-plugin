@@ -71,3 +71,14 @@ def test_coming_back_to_a_hidden_tab_does_not_play_back_what_was_missed():
     assert "back = !first && Date.now() - livePolledAt > 20000" in poll
     skip = poll.index("if (first || (back && newest - r.timestamp > 8))")
     assert "continue;" in poll[skip:poll.index("\n", skip)] and skip < poll.index("handle(MM.build(")
+
+
+def test_what_cannot_be_taken_back_is_asked_for_twice():
+    """A name, an extra name, a name source and a region name are kept for good: each needs a second press."""
+    adder = PAGE[PAGE.index("const adder = (ph, label, what, key, done) =>"):PAGE.index("const tags = n =>")]
+    first = adder.index("if (sure !== val)")
+    assert "It can't be taken back. Press Add again to confirm." in adder
+    assert "return; }" in adder[first:adder.index("send(what", first)]      # the first press sends nothing
+    assert "i.oninput = reset" in adder                                      # editing the box starts over
+    regions = PAGE[PAGE.index('i.setAttribute("aria-label", "Region names to add")'):PAGE.index('rpc("addRegions", { names })')]
+    assert "if (sh.sure !== val)" in regions and "A region name can't be taken back. Press Add again to confirm." in regions

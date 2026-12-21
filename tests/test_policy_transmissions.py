@@ -210,3 +210,31 @@ def test_turn_off_stops_a_queued_answer_and_a_new_ask(tmp_path):
     knock(s, "Another", hops=0)
     time.sleep(2.5)
     assert api.sent == []
+
+
+# Private channels: never named on air, whatever is asked
+def test_a_private_channel_is_never_named_on_air(tmp_path):
+    """The busiest channel here is a private one. No answer, welcome, help, region list or announcement names it."""
+    from test_porchlight import chan
+    secret = "Family-Only-Net"
+    view = {"channels": [chan(secret, 900, kind="private"), chan("#wx", 12), chan("#test", 40),
+                         chan("Kept Quiet", 5, kind="private", found_at=time.time() - 600)],
+            "regions": {"window_days": 3, "top": [], "unknown": 0}}
+    s, porch, api = setup(tmp_path, view=view, announce=True, announce_per_hour=6, announce_per_day=12)
+    for i, text in enumerate(["porchlight", "knock", "help", "porchlight regions", "porchlight", "porchlight"]):
+        knock(s, f"Visitor{i}", text)
+        settle(api)
+    said = " | ".join(m["text"] for m in api.sent)
+    assert len(api.sent) >= 4 and "#test" in said and "#wx" in said    # it answered, with the hashtag channels
+    assert "family" not in said.lower() and "kept quiet" not in said.lower()
+    assert all(m.get("channel_idx", 1) == 1 for m in api.sent)         # and only ever in #porchlight's slot
+
+
+def test_the_page_and_the_map_index_leave_private_channels_out():
+    import pathlib, re
+    root = pathlib.Path(__file__).resolve().parents[1]
+    idx = (root / "porchlight" / "mapindex.py").read_text()
+    assert 'c.get("kind") in ("hashtag", "discovered")' in idx          # the index, its join links and QR codes
+    page = (root / "plugin" / "ui" / "index.html").read_text()
+    assert "A private channel is never shared" in page
+    assert "never shared" in (root / "README.md").read_text()

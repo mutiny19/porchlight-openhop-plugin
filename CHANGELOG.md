@@ -65,7 +65,8 @@ How it is built, for anyone reviewing it:
   install with 52 channels, about 900 KB on one that has heard 262.
 - **What the page lets in.** A hashtag name or extra name typed in is held to the rule the porch already applies to
   names sent on air (letters, numbers, `-` and `_`, at least one letter), and a name source must be the `https`
-  address of a `.json`, `.txt` or `.txt.gz` list. Neither can be taken back, so one bad entry adds nothing.
+  address of a `.json`, `.txt` or `.txt.gz` list. Neither can be taken back, so one bad entry adds nothing, and
+  each (and a region name) is asked for once more before it goes in: "Press Add again to confirm".
 - **On a phone** the panel is a sheet that slides up from the bottom, with the timeline inside it and the map's
   switches in a bar that scrolls sideways.
 - **Ships with MapLibre GL JS 4.7.1** (3-Clause BSD), with its licence text; see `THIRD-PARTY-LICENSES.md`.

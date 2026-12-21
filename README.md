@@ -169,7 +169,8 @@ traffic on it, and its ranking counts only the messages that repeater heard.
 ## Channel names
 
 A hashtag channel's key comes from its name, so Porchlight can read one as soon as it tries the right name. Private
-channels have random keys and are never affected. Besides names people send in and `#tags` seen in chat, every porch
+channels have random keys and are never affected, and a private channel you add is **never shared**: the porch names
+hashtag channels only, so a private channel's name, key and messages never go on air and never leave your repeater. Besides names people send in and `#tags` seen in chat, every porch
 uses one shared names catalogue, published at
 `https://mutiny19.github.io/porchlight-openhop-plugin/names/index.json`:
 

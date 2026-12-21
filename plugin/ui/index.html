@@ -2229,8 +2229,12 @@ const SHEETS = {
             : `${plural(nb.length, "neighbour")} answered openHop, with ${plural(tally.size, "region")} between them; ${extra.length ? `${extra.length} of those this repeater doesn't carry:` : "this repeater carries all of them."}`),
           extra.length ? chips(extra.slice(0, 40), ([n, c]) => `${n} · ${plural(c, "neighbour")}`) : null);
         const i = el("input", "field"); i.placeholder = "in, us-in, mytown"; i.setAttribute("aria-label", "Region names to add"); i.spellcheck = false;
-        const go = async () => { const names = i.value.split(/[\s,]+/).filter(Boolean); if (!names.length) return; sh.note = "Adding…"; sh.bad = false; sh.update();
+        const go = async () => { const names = i.value.split(/[\s,]+/).filter(Boolean), val = i.value.trim(); if (!names.length) return;
+          if (sh.sure !== val) { sh.sure = val; sh.bad = false; sh.note = `Add ${names.join(", ")}? A region name can't be taken back. Press Add again to confirm.`; sh.keep = val; sh.update(); return; }
+          sh.sure = null; sh.keep = ""; sh.note = "Adding…"; sh.bad = false; sh.update();
           try { const r = await rpc("addRegions", { names }); sh.note = `Added ${r.names.join(", ")}. Porchlight tests each against the tagged messages it has heard, within a few seconds.`; } catch (e) { sh.note = `Not added: ${e.message}`; sh.bad = true; } sh.update(); };
+        if (sh.keep) i.value = sh.keep;   // the sheet is redrawn to ask; what was typed stays
+        i.oninput = () => { if (sh.sure) { sh.sure = null; sh.keep = ""; } };
         i.onkeydown = ev => { if (ev.key === "Enter") go(); };
         const ar = el("div", "acts"); ar.style.flexWrap = "nowrap"; ar.append(i, btn("primary", "plus", "Add", go));
         const st = el("div", "saved" + (sh.bad ? " bad" : ""), sh.note); st.setAttribute("role", "status");
@@ -3062,8 +3066,16 @@ SHEETS.add = () => {
       pad.append(el("div", "hint", "Messages are decoded from the repeater's packet log. Changes apply within a few seconds."));
       const group = (title, ...kids) => { const g = el("div", "group"); g.append(el("h3", "", title), ...kids.filter(Boolean)); pad.append(g); return g; };
       const adder = (ph, label, what, key, done) => { const i = el("input", "field"); i.placeholder = ph; i.setAttribute("aria-label", label); i.spellcheck = false;
-        const go = () => { const names = i.value.split(/[\s,]+/).filter(Boolean); if (names.length) send(what, { [key]: key === "url" ? i.value.trim() : names }, done(names)); };
-        i.onkeydown = ev => { if (ev.key === "Enter") go(); }; const r = el("div", "acts"); r.style.flexWrap = "nowrap"; r.append(i, btn("primary", "plus", "Add", go)); return r; };
+        // What is added here can't be taken back, so it is asked once more before it goes in (user, 2026-12-21).
+        const ask = el("div", "hint"); ask.setAttribute("role", "status"); let sure = null, timer = 0;
+        const b = btn("primary", "plus", "Add", () => go());
+        const reset = () => { sure = null; clearTimeout(timer); ask.textContent = ""; b.replaceChildren(ico("plus", true), "Add"); };
+        const go = () => { const names = i.value.split(/[\s,]+/).filter(Boolean), val = i.value.trim(); if (!names.length) return;
+          if (sure !== val) { sure = val; clearTimeout(timer); timer = setTimeout(reset, 15000);
+            ask.textContent = `Add ${key === "url" ? val : tags(names)}? It can't be taken back. Press Add again to confirm.`; b.replaceChildren(ico("plus", true), "Add: confirm"); return; }
+          reset(); send(what, { [key]: key === "url" ? val : names }, done(names)); };
+        i.oninput = reset; i.onkeydown = ev => { if (ev.key === "Enter") go(); };
+        const r = el("div", "acts"); r.style.flexWrap = "nowrap"; r.append(i, b); const w = el("div"); w.append(r, ask); return w; };
       const tags = n => n.map(x => "#" + x.replace(/^#+/, "").toLowerCase()).join(", ");
       group("Hashtag channels to decode", adder("#openhouse, #wardriving", "Hashtag channels to decode", "addNames", "names", n => `Added ${tags(n)}. Each shows in the list once it is heard here.`),
         el("div", "hint", `${(c.hashtags || []).length ? `Decoding: ${(c.hashtags || []).join(", ")}, and #porchlight.` : "#porchlight is always read."} A hashtag channel's name is its key, so a name added here is only a name to try: it reads a channel only if people really use that exact name.`));
@@ -3075,7 +3087,7 @@ SHEETS.add = () => {
         send("addPrivate", { name, secret: key }, `Added ${name}. Its messages show only to you.`); };
       const pm = el("div", "chips"); for (const x of c.private || []) { const b = btn("", "x", x.name, () => send("removePrivate", { name: x.name }, `Removed ${x.name}'s key.`)); b.title = `Take ${x.name}'s key off this repeater`; pm.append(b); }
       const a2 = el("div", "acts"); a2.append(btn("primary", "plus", "Add", addPriv));
-      group("Private channels: a name, then its key", pn, pk, err, a2, el("div", "hint", "The key is what reads the channel. The name is only what it is called on this page."), pm.children.length ? pm : null);
+      group("Private channels: a name, then its key", pn, pk, err, a2, el("div", "hint", "The key is what reads the channel. The name is only what it is called on this page. A private channel is never shared: the porch names hashtag channels only, so a private channel's name, key and messages never go on air and never leave this repeater."), pm.children.length ? pm : null);
       const disc = el("label", "check"), dc = el("input"); dc.type = "checkbox"; dc.checked = c.discovery !== false; dc.onchange = () => send("setDiscovery", { on: dc.checked }, "Saved."); disc.append(dc, "Discover hashtag channels");
       group("Discovery", disc, el("div", "hint", "Tries likely names, plus any #tag seen in chat, against channels without a key."));
       const seen = new Map(((OWNER.sources) || []).map(x => [x.url, x])), srcs = el("div", "group"); srcs.style.gap = "6px";
