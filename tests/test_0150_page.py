@@ -63,3 +63,11 @@ def test_on_a_phone_the_layer_bar_scrolls_and_the_timeline_chart_is_drawn():
     assert "#layers .btn { flex:none; white-space:nowrap;" in phone and "#time .seg .btn { flex:1; white-space:nowrap; }" in phone
     # the timeline is part of the sheet there, so "tucked away" on a wide screen must not leave its chart blank
     assert '(AWAY.time && !matchMedia("(max-width:760px)").matches)' in PAGE
+
+
+def test_coming_back_to_a_hidden_tab_does_not_play_back_what_was_missed():
+    """Nothing is asked of openHop while the tab is hidden; on return the missed packets are history, not live."""
+    poll = PAGE[PAGE.index("async function pollLive() {"):PAGE.index("setInterval(() => { if (!document.hidden) pollLive(); }")]
+    assert "back = !first && Date.now() - livePolledAt > 20000" in poll
+    skip = poll.index("if (first || (back && newest - r.timestamp > 8))")
+    assert "continue;" in poll[skip:poll.index("\n", skip)] and skip < poll.index("handle(MM.build(")

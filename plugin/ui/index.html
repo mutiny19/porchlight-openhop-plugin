@@ -3107,12 +3107,15 @@ SHEETS.unread = () => {
 
 // ---- the live stream, and start ------------------------------------------------------------------------------------
 // Live packets come from openHop's own packet log, asked for every few seconds since the last one seen.
-let liveCursor = 0, liveSeen = new Set(), liveTimes = [], liveBusy = false, liveTick = 0;
+let liveCursor = 0, liveSeen = new Set(), liveTimes = [], liveBusy = false, liveTick = 0, livePolledAt = 0;
 async function pollLive() {
   if (liveBusy || !OWNER || !OWNER.signedIn || !me) return;
   liveBusy = true;
   try {
-    const first = !liveCursor;
+    // Coming back to a tab that was hidden (nothing is asked of openHop meanwhile) is like opening the page: what
+    // was missed is history. Only the last few seconds are drawn; the rest would play back as if happening now.
+    const first = !liveCursor, back = !first && Date.now() - livePolledAt > 20000;
+    livePolledAt = Date.now();
     const rows = await PL.api(first ? "/api/filtered_packets?limit=80" : `/api/filtered_packets?start_timestamp=${(liveCursor - 3).toFixed(3)}&limit=120`);
     streamOn = true;
     rows.sort((a, b) => a.id - b.id);
@@ -3121,7 +3124,7 @@ async function pollLive() {
       if (liveSeen.has(r.id)) continue;
       liveSeen.add(r.id); liveCursor = Math.max(liveCursor, r.timestamp || 0);
       const mine = !!r.transmitted && r.original_path == null && !r.rssi && !r.snr;
-      if (first) { if (!mine && newest - r.timestamp < 60) liveTimes.push(Date.now() - (newest - r.timestamp) * 1000); continue; }   // only to know how busy it is; nothing old is replayed
+      if (first || (back && newest - r.timestamp > 8)) { if (!mine && newest - r.timestamp < 60) liveTimes.push(Date.now() - (newest - r.timestamp) * 1000); continue; }   // only to know how busy it is; nothing old is replayed
       if (!mine) liveTimes.push(Date.now());
       try { handle(MM.build(r, hashesNow())); } catch (err) {}
     }
