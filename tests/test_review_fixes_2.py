@@ -186,15 +186,15 @@ def test_a_requested_part_cannot_take_an_answers_remaining_budget(tmp_path):
     after_part1, go_on = threading.Event(), threading.Event()
     real_post = s._post
 
-    def post(text, sender="", quiet=5.0):
-        ok = real_post(text, sender, quiet)
+    def post(text, sender="", quiet=5.0, **k):
+        ok = real_post(text, sender, quiet)  # no turn to wait for here
         if text.startswith("@[Ann]"):  # pause the answer after part 1
             after_part1.set()
             go_on.wait(5)
         return ok
 
     s._post = post
-    answer = threading.Thread(target=s._send_parts, args=(["part one 1/2", "part two 2/2"], "Ann", False))
+    answer = threading.Thread(target=s._send_parts, args=(["part one 1/2", "part two 2/2"], "Ann", lambda: False, 0))
     answer.start()
     assert after_part1.wait(5)
     repeat = threading.Thread(target=s._resend_part, args=("part one 1/2", "Bob"))
@@ -321,15 +321,15 @@ def test_an_announcement_cannot_take_an_answers_remaining_budget(tmp_path):
     after_part1, go_on = threading.Event(), threading.Event()
     real_post = s._post
 
-    def post(text, sender="", quiet=5.0):
-        ok = real_post(text, sender, quiet)
+    def post(text, sender="", quiet=5.0, **k):
+        ok = real_post(text, sender, quiet)  # no turn to wait for here
         if text.startswith("@[Ann]"):
             after_part1.set()
             go_on.wait(5)
         return ok
 
     s._post = post
-    answer = threading.Thread(target=s._send_parts, args=(["part one 1/2", "part two 2/2"], "Ann", False))
+    answer = threading.Thread(target=s._send_parts, args=(["part one 1/2", "part two 2/2"], "Ann", lambda: False, 0))
     answer.start()
     assert after_part1.wait(5)
     s.pending.add("#newchan")

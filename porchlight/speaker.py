@@ -14,9 +14,10 @@
   "#name (heard for the first time near Area)" or "#name (heard again near Area after 9 days)". Older porches
   announced "#name (Area)"; both forms are recognised, and the new one still matches the old pattern, so older
   porches stay quiet for it too.
-- Several porches hear each other: the one nearest the asker answers first and the rest stay quiet once they hear an
-  answer; announcements wait a random while and are dropped if another porch posted the same one. A visitor counts as
-  welcomed once any porch answered them.
+- Several porches hear each other: once the air is quiet each waits its turn (longer the farther the asker, plus a
+  few random steps), the first answers and the rest stay quiet when they hear it. Should two still start together, one
+  of them stops after the post it already sent. Announcements wait a random while and are dropped if another porch
+  posted the same one. A visitor counts as welcomed once any porch answered them.
 Nobody gets an answer just for showing up: they have to knock.
 """
 
@@ -105,6 +106,8 @@ class Speaker:
         self.st.setdefault("since", self.started)
         self.replied: dict = {}      # visitor (lower) -> when another porch answered their knock
         self.replied_add: dict = {}  # visitor (lower) -> when another porch answered their names
+        self.other_said: dict = {}   # visitor (lower) -> (when, text) of the first post of another porch's answer
+        self.waiting = 0             # answers under way: the main loop reads the packet log every second meanwhile
         self.heard_ann: dict = {}    # "#name" -> when another porch announced it
         self.pending: set = set()
         self.knocked: dict = {}      # visitor (lower) -> last knock we acted on
@@ -172,6 +175,16 @@ class Speaker:
         except Exception as e:
             log.warning("speaker: %s failed: %s", fn.__name__, e)
 
+    def _answering(self, fn, *args) -> None:
+        """Run an answer, counted in self.waiting while it is under way (main.py polls faster then)."""
+        with self.lock:
+            self.waiting += 1
+        try:
+            fn(*args)
+        finally:
+            with self.lock:
+                self.waiting -= 1
+
     # ---- hearing #porchlight (main thread) ----
     def hear(self, m: dict) -> None:
         """A newly heard #porchlight message (store.add filed it)."""
@@ -226,6 +239,12 @@ class Speaker:
 
     def _note_other(self, text: str) -> None:
         now = time.time()
+        m = OTHER_REPLY_RE.match(text) or OTHER_ADD_RE.match(text) or OTHER_HELP_RE.match(text)
+        if m:
+            self.other_said[m.group(1).strip().lower()] = (now, text)
+            if len(self.other_said) > 500:
+                for k in sorted(self.other_said, key=lambda k: self.other_said[k][0])[:len(self.other_said) - 500]:
+                    del self.other_said[k]
         m = OTHER_REPLY_RE.match(text)
         if m:
             self.replied[m.group(1).strip().lower()] = now
@@ -322,17 +341,17 @@ class Speaker:
         """One porch answers: the nearest that heard the region's traffic, or if none did, the nearest confirms it was
         noted. The others hear that answer and stay quiet (every porch still learned the names)."""
         heard_here = any(r.get("count") for r in results)
-        done = lambda: time.time() - self.replied_add.get(sender.lower(), 0) <= 120
+        done = self._answered(sender, self.replied_add)
         if not heard_here:
             time.sleep(float(self.c("confirm_wait_s", 75)))
-        if not self._wait_turn(hops, done):
+        if done():
             log.info("speaker: another porch answered %s's regions, staying quiet", sender)
             return
         segs = self.region_results_segments(results)
         if segs and not done():
             parts = self.pack(segs, self.porch.budget(f"@[{sender}] "), self.porch.budget(), sep="; ",
                               most=self.most_parts())
-            self._send_parts(parts, sender, done)
+            self._send_parts(parts, sender, done, hops)
 
     # ---- answering (own threads) ----
     def _reply(self, fn, sender: str, *args) -> bool:
@@ -353,7 +372,7 @@ class Speaker:
         if len(self.asked) > 500:
             for k in sorted(self.asked, key=lambda k: max(self.asked[k] or [0]))[:len(self.asked) - 500]:
                 del self.asked[k]
-        self._spawn(fn, sender, *args)
+        self._spawn(self._answering, fn, sender, *args)
         return True
 
     def most_parts(self) -> int:
@@ -364,16 +383,34 @@ class Speaker:
             most = min(most, max(1, int(self.c("busy_max_parts", 2))))
         return most
 
-    def _wait_turn(self, hops: int, done) -> bool:
-        """The nearer the asker, the sooner we answer; False if another porch answered meanwhile."""
-        time.sleep(min(hops, 8) * float(self.c("reply_hop_seconds", 5)) + random.uniform(0, float(self.c("reply_jitter_seconds", 4))))
-        return not done()
+    def _turn(self, hops: int) -> float:
+        """How long this porch waits once the air is quiet before it answers: a set time, a step for each hop to the
+        asker (so the nearest goes first) and 0 to reply_random_steps more steps, which is what separates porches the
+        same distance away. Whole steps rather than any number of seconds: two porches then differ by nothing or by a
+        full step, and a step is about as long as an answer takes to reach the other porch and be read there."""
+        return (float(self.c("reply_base_seconds", 2))
+                + float(self.c("reply_hop_seconds", 6)) * (min(hops, 8) + random.randint(0, int(self.c("reply_random_steps", 3)))))
 
-    def _answered(self, who: str) -> bool:
-        return time.time() - self.replied.get(who.lower(), 0) <= 120
+    def _answered(self, who: str, replied: dict):
+        """A check, for as long as this answer takes: has another porch answered them, up to 2 minutes before now or
+        any time from now on?"""
+        since, who = time.time() - 120, who.lower()
+        return lambda: replied.get(who, 0) >= since
+
+    def _yields(self, sender: str, parts: list, since: float) -> bool:
+        """Two porches started answering together. Exactly one goes on: the answer with more posts, or if they are as
+        long, the one whose first post sorts first. Both porches compare the same two texts, so they agree, and the
+        asker always gets one whole answer. True when it is this one that stops."""
+        when, text = self.other_said.get(sender.lower(), (0, ""))
+        if when < since:
+            return False
+        theirs = text[text.index("]") + 1:].strip()
+        m = re.match(r"\d+/(\d+) ", theirs)
+        return (-int(m.group(1)) if m else -1, theirs) < (-len(parts), parts[0])
 
     def _answer(self, sender: str, hops: int, kind: str) -> None:
-        if not self._wait_turn(hops, lambda: self._answered(sender)):
+        done = self._answered(sender, self.replied)
+        if done():
             log.info("speaker: another porch answered %s, staying quiet", sender)
             return
         if kind == "help":
@@ -392,7 +429,7 @@ class Speaker:
                           most=self.most_parts())
         if len(parts) > 1:
             self.sent_parts[sender.lower()] = (time.time(), parts)
-        if self._send_parts(parts, sender, True) and kind != "help":
+        if self._send_parts(parts, sender, done, hops) and kind != "help":
             self.mark_greeted(sender)
 
     def _answer_names(self, sender: str, hops: int, names: list, results: list) -> None:
@@ -401,43 +438,58 @@ class Speaker:
         other porch hears that answer and stays quiet (they all still keep the names). If no porch heard any of them,
         the nearest confirms they were added, so the sender always hears back."""
         heard_here = any(r.get("result") == "named" or (r.get("result") == "known" and r.get("total")) for r in results)
-        done = lambda: time.time() - self.replied_add.get(sender.lower(), 0) <= 120
+        done = self._answered(sender, self.replied_add)
         if not heard_here:  # give porches that heard the channel the first word; this one only confirms if none does
-            # longer than the farthest answering porch waits (8 hops x 5 s + 4 s jitter + up to 30 s for quiet air)
+            # longer than a porch 4 hops away waits (30 s for quiet air + 2 s + 4 hops and 3 random steps of 6 s = 74 s);
+            # then this porch waits its own turn, listening, as well
             time.sleep(float(self.c("confirm_wait_s", 75)))
-        if not self._wait_turn(hops, done):
+        if done():
             log.info("speaker: another porch answered %s's names and none was heard here, staying quiet", sender)
             return
         segs = self.results_segments(results)
         if segs and not done():
             parts = self.pack(segs, self.porch.budget(f"@[{sender}] "), self.porch.budget(), sep="; ",
                               most=self.most_parts())
-            self._send_parts(parts, sender, done)
+            self._send_parts(parts, sender, done, hops)
 
-    def _send_parts(self, parts: list, sender: str, check_others: bool) -> bool:
-        """An answer's parts in order. Only the first carries @[who] (other porches see who was answered from it);
-        the rest follow right after with their 2/3 label."""
+    def _send_parts(self, parts: list, sender: str, done, hops: int) -> bool:
+        """An answer's parts in order, unless done() says another porch gave one. Only the first carries @[who] (other
+        porches see who was answered from it); the rest follow right after with their 2/3 label."""
         with self.answer_lock:
             left = getattr(self.porch, "posts_left", lambda: len(parts))()
             if len(parts) > left:
                 log.warning("speaker: answer to %s needs %d posts, the hourly cap leaves %d; not starting it", sender,
                             len(parts), left)
                 return False
-            return self._send_parts_now(parts, sender, check_others)
+            return self._send_parts_now(parts, sender, done, hops)
 
-    def _send_parts_now(self, parts: list, sender: str, check_others: bool) -> bool:
-        ok_all = True
+    def _send_parts_now(self, parts: list, sender: str, done, hops: int) -> bool:
+        ok_all, checked = True, [time.time()]
+
+        def unanswered() -> bool:
+            checked[0] = time.time()  # an answer heard from here on is one that started together with this one
+            return not done()
+
         for i, p in enumerate(parts):
-            if i == 0 and check_others and (check_others() if callable(check_others) else self._answered(sender)):
-                log.info("speaker: another porch answered %s while we waited for quiet air", sender)
-                return True
+            if i == 0:
+                # the check that counts is the last one: after the quiet wait and this porch's turn, just before sending
+                sent = self._post(f"@[{sender}] {p}", sender, still=unanswered, turn=self._turn(hops))
+                if not sent and done():
+                    log.info("speaker: another porch answered %s while we waited our turn", sender)
+                    return True
+                ok_all = sent
+                continue
             # Later parts wait part_gap_s after the previous one (at 8 s, part 2 kept colliding
             # with the next repeaters' relays of part 1 and was lost; part 1 got out)
             gap = float(self.c("part_gap_s", 20))
             if getattr(self.porch, "busy", lambda: False)():
                 gap *= 1.5  # a busy mesh takes longer to finish relaying the part before
-            text = f"@[{sender}] {p}" if i == 0 else p
-            ok_all = self._post(text, sender, quiet=5.0 if i == 0 else gap) and ok_all
+            goes_on = lambda: not self._yields(sender, parts, checked[0])
+            sent = self._post(p, sender, quiet=gap, still=goes_on, turn=0.0)
+            if not sent and not goes_on():
+                log.info("speaker: another porch is answering %s too; leaving the rest to it", sender)
+                return True
+            ok_all = sent and ok_all
         return ok_all
 
     def _resend_part(self, part: str, sender: str) -> bool:
@@ -451,7 +503,8 @@ class Speaker:
                 return False
             return self._post(tagged if len(tagged.encode()) <= self.porch.budget() else part, sender)
 
-    def _post(self, text: str, sender: str = "", quiet: float = 5.0, still=None) -> bool:
+    def _post(self, text: str, sender: str = "", quiet: float = 5.0, still=None,
+              turn: float | None = None) -> bool:
         """One post, never resent: from here we can't tell whether a post got out (the relay that carried it is often
         out of our hearing), so a resend would mostly be airtime spent on a message people already have. Someone who
         missed an answer can knock again."""
@@ -459,6 +512,8 @@ class Speaker:
         kw = {} if gen is None else {"gen": gen}
         if still is not None:
             kw["still"] = still
+        if turn is not None:
+            kw["turn"] = turn
         return self.porch.say(text, quiet_s=quiet, max_s=30.0, **kw)
 
     # ---- news (main thread, after each poll) ----

@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.15.3
+
+Two porches in the same town were answering the same knock at the same moment, one of them wrongly.
+
+- **One knock, one answer, when several porches hear it.** Each porch waited longer the farther the asker, and then
+  waited for quiet air, which ended at the same moment for all of them and undid the first wait. It also looked for
+  another porch's answer only before the quiet wait, not after. Now the air goes quiet first, then each porch waits its
+  turn, listening every second: 2 seconds, 6 more per hop to the asker, and 0 to 3 more steps of 6 at random. It looks
+  again right before sending. This works beside porches on earlier versions too: they answer, this one stays quiet.
+- **If two still start together, one stops.** The answer with more posts goes on (equal ones are settled by their text,
+  so both porches agree); the other sends nothing after its first post. The asker gets one whole answer.
+- **Answers come a little later:** usually 10 to 40 seconds after the air goes quiet.
+- **An area name is a place, up to 26 characters.** It is part of every welcome, and a sentence there left no room for
+  channels. The page refuses a longer one. One already saved isn't used: the porch says the name looked up from the
+  repeater's location instead (or the saved one shortened), and the page says so.
+
 ## 0.15.2
 
 The Region scope fixes of 0.14.4, found in the openHop catalogue review of 0.14.3, and one fix to the page.

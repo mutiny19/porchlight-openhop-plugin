@@ -624,6 +624,13 @@
     $("p-max-parts").value = String(clamp(cur.max_parts_per_answer, 1, 4, 3));
     $("p-announce").checked = cur.announce === true;  // off by default (catalogue policy)
   }
+  // Why an area name can't be said on air, or "" when it can. The same limit as AREA_MAX in porch.py, in bytes: the
+  // area is in the first post of every welcome, and a longer one leaves no room there for a single channel.
+  const AREA_MAX = 26;
+  function areaError(area) {
+    const n = new TextEncoder().encode(String(area || "").trim().replace(/\s+/g, " ")).length;
+    return n <= AREA_MAX ? "" : `The area name is too long to say on air (${n} of ${AREA_MAX} characters; an accented letter counts as two). Type just the place, like Springfield, IL.`;
+  }
   // Why a Region scope can't be honoured, or "" when it can. The same rules as scope_problem() in porch.py:
   // blank is always fine; otherwise a region name, on Repeater 1.1.5 or newer (1.1.5.dev0 counts as 1.1.5).
   const SCOPE_MIN = [1, 1, 5];
@@ -660,7 +667,7 @@
     const rv = repeaterVersion || p.repeater_version || null;
     return { pl: "state", signedIn: true, dashboard: "/", needsConnect: needsConnect(data), tokenRefused: /check the API token/.test(data.status || ""),
       backend: !data.status || data.status === "ok" || needsConnect(data) ? "" : data.status,
-      porch: { lit: !!p.lit, area: p.area || "", auto_area: p.auto_area || "", reason: p.reason || "", lit_at: p.lit_at || 0, steps: p.steps || [],
+      porch: { lit: !!p.lit, area: p.area || "", auto_area: p.auto_area || "", area_note: p.area_note || "", reason: p.reason || "", lit_at: p.lit_at || 0, steps: p.steps || [],
         scope_problem: p.scope_problem || "", air: { busy: !!(p.air || {}).busy, heard_1m: (p.air || {}).busy ? (p.air || {}).heard_1m : 0 }, done_request: p.done_request || null },
       release: { version: r.version || "", notes: r.notes || "", all: r.all || "" },
       update: { can: !!(managed === false && u.available && u.latest) && !updating, latest: u.latest || "", current: u.current || "", busy: updating, text: updText, error: updError },
@@ -702,7 +709,7 @@
     return scopeError(scope, version);
   }
   async function savePorch(form) {
-    setForm(form); const next = porchFields(), bad = await scopeProblemNow(next.region_scope);
+    setForm(form); const next = porchFields(), bad = areaError(next.area) || await scopeProblemNow(next.region_scope);
     if (bad) throw new Error(bad);
     cfg = await saveSettings({ ...(await readSettings()), ...next }); cfgAt = Date.now(); return {};
   }
@@ -716,7 +723,10 @@
     // Light the porch saves the form too, so the same check applies: a region that can't be used lights nothing
     // and writes nothing. Turn off and Remove must always work, so they leave the saved region as it is instead.
     let next = {};
-    if (form) { setForm(form); next = porchFields(); const bad = await scopeProblemNow(next.region_scope);
+    if (form) { setForm(form); next = porchFields(); const long = areaError(next.area);
+      if (long && action === "light") throw new Error(long);
+      if (long) next.area = cur.area || "";
+      const bad = await scopeProblemNow(next.region_scope);
       if (bad && action === "light") throw new Error(bad);
       if (bad) next.region_scope = cur.region_scope || ""; }
     if (action === "light" && !cur.api_token) { toMap({ pl: "note", text: "Connecting to openHop…" }); cur = await connect(cur); }
@@ -879,8 +889,9 @@
     <div class="settings">
       <div class="setting">
         <span class="name"><label for="p-area">Area name</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-area" aria-label="About area name">i</button></span>
-        <input id="p-area" spellcheck="false" placeholder="Looked up">
-        <p class="hint" id="h-p-area" hidden>Said in every answer, like "Welcome! Active near Springfield, IL". Leave empty to use the name looked up from the repeater's location.</p>
+        <input id="p-area" spellcheck="false" maxlength="26" placeholder="Looked up">
+        <p class="hint" id="h-p-area" hidden>Said in every answer, like "Welcome! Active near Springfield, IL". Just the place, up to 26 characters: a longer name leaves no room for the channels. Leave empty to use the name looked up from the repeater's location.</p>
+        <p class="scope-note" id="p-area-note" role="status"></p>
       </div>
       <div class="setting">
         <span class="name"><label for="p-top-count">Busiest channels listed</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-top-count" aria-label="About busiest channels listed">i</button></span>
@@ -2933,7 +2944,7 @@ function drawSplash() {
       else if (p.lit_at && m.t < p.lit_at) w.append("The porch was dark when this came in, so it stayed quiet.");
       else if (max != null && hops > max) { w.append(`Beyond the porch's reach: this came ${plural(hops, "hop")} and the brightness is set to ${max}. `); const b = btn("", "", "Change", () => open({ kind: "home" })); w.append(b); }
       else if (others.length) w.append("Another porch answered first, so yours stays quiet: one question gets one answer.");
-      else if (waited < 45) w.append(el("i"), "Waiting for the porch to answer…");
+      else if (waited < 90) w.append(el("i"), "Waiting for the porch to answer…");
       else w.append("No answer from this porch. It answers explicit requests (porchlight, knock, a #name, help), a few per person, and leaves the rest alone.");
       sec.append(w); }
     box.append(sec);
@@ -3073,6 +3084,7 @@ SHEETS.home = () => {
     const bots = OWNER.bots || {}, why = { name: "name", posts: "automatic posts", loop: "fired at our posts" };
     q("#p-bots-spotted").textContent = !bots.detect ? "" : (bots.spotted || []).length ? "Spotted lately: " + bots.spotted.map(b => `${b.name} (${why[b.why] || b.why})`).join(", ") : "No bots spotted lately.";
     q("#p-area").placeholder = p.auto_area ? `Looked up: ${p.auto_area}` : "Looked up from the repeater's location";
+    q("#p-area-note").textContent = p.area_note || "";
     const sc = q("#p-scope"); sc.disabled = Boolean(OWNER.scopeLocked && !sc.value.trim());
     q("#p-scope-note").textContent = OWNER.scopeLocked ? `Needs openHop Repeater 1.1.5 or newer (this one is ${OWNER.repeaterVersion}): update openHop to use Region scope.` : "";
     const n = q("#porch-note"); if (n.textContent !== porchNote) n.textContent = porchNote;

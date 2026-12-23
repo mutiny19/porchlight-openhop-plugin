@@ -52,7 +52,7 @@ accident in a redesign.
 | Speaks only in `#porchlight`; never DMs, never another channel | fixed | none | stated in the porch sheet |
 | Answers only explicit requests: a knock, `help`, `#names`, `porchlight regions`, `porchlight region <name>`, a part again | fixed | none | the ledger: requests heard by kind |
 | Answers only people within N hops | `max_reply_hops` (4; 0, 2, 4, 6, 8) | Brightness | repeaters and porches within reach; requests left unanswered as "too far" |
-| The nearest porch answers; others stay quiet; porches never answer each other | fixed (`reply_hop_seconds` 5, `reply_jitter_seconds` 4) | none | ledger: answered by this porch / by a nearer porch |
+| One porch answers, usually the nearest; others stay quiet; if two start together one stops; porches never answer each other | fixed (after quiet air: `reply_base_seconds` 2 + `reply_hop_seconds` 6 per hop + 0 to `reply_random_steps` 3 more such steps) | none | ledger: answered by this porch / by a nearer porch |
 | An answer takes at most N posts | `max_parts_per_answer` (3; 1 to 4) | Posts per answer | the answer preview, split into its posts |
 | What a knock gets: welcome (first time), then busiest channels, new channels, regions | `area`, `top_count` (4; 3 to 10), `top_hours` (168), `newest_days` (3), `newest_count` (4) | Area, how many, counted over | the exact text it would send now |
 | One person: at most 3 answers in 10 minutes, 6 an hour | `person_per_10min`, `person_per_hour` | none (not on the page by design) | ledger: "had their share" |

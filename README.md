@@ -157,8 +157,11 @@ could be merged, are welcome in [the issues](../../issues).
 
 ## Several porches work together
 
-Every install is called **Porchlight** and says its area in the text. When several hear the same request, the one
-nearest the asker answers first; the others hear that answer and stay quiet. Announcements wait a random moment and are
+Every install is called **Porchlight** and says its area in the text. When several hear the same request, one
+answers. Each waits for quiet air, then its turn: 2 seconds, 6 more for every hop to the asker, and up to three more
+steps of 6 at random, so porches the same distance away rarely pick the same moment. The first to answer is usually the
+nearest; the others hear it and stay quiet. Should two still start together, one of them stops after its first post and
+the other finishes. Announcements wait a random moment and are
 skipped if another porch already posted the same one. Anyone welcomed by one porch counts as welcomed by all of them.
 Porches never answer each other.
 
@@ -233,7 +236,7 @@ Everything is on the plugin page, stored in `config.json`:
 | `private` | none | Private channels you're a member of (name and 16-byte key), shown only to you |
 | `discovery` | on | Try names from lists and from `#tags` seen in chat |
 | `name_sources` | Porchlight names | Where channel names come from. **Add source** takes another names index, a `.json` catalog or a `.txt`/`.txt.gz` list |
-| `area` | looked up | The area named in answers |
+| `area` | looked up | The area named in answers, like `Springfield, IL` (up to 26 characters) |
 | `top_count`, `top_hours` | 4, 168 | How many of the busiest channels to list (3 to 10), over how many hours (6 to 168) |
 | `newest_days` | 3 | How far back "New in 3 days" looks (1 to 14) |
 | `max_parts_per_answer` | 3 | Posts per answer (1 to 4) |

@@ -14,7 +14,7 @@ from test_review_fixes_2 import GatedApi
 
 def make(tmp_path, **cfg):
     s = sp.Speaker(tmp_path, FakePorch(), Store(), lambda: VIEW)
-    s.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "confirm_wait_s": 0, **cfg})
+    s.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "confirm_wait_s": 0, **cfg})
     return s
 
 

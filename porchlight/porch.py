@@ -88,6 +88,23 @@ def area_name(lat: float, lon: float) -> str:
     return ", ".join(x for x in (place, region) if x)[:40]
 
 
+# The most an area name may take, in bytes: "Rancho Santa Margarita, CA" fits exactly. The area is in the first post of
+# every welcome, and a longer one leaves no room there for a single channel.
+AREA_MAX = 26
+
+
+def fit_area(name) -> str:
+    """An area name as it is said on air: one line, at most AREA_MAX bytes. A longer one loses what follows its last
+    comma (the state), then whole words from the end."""
+    name = " ".join(str(name or "").split())
+    if len(name.encode("utf-8")) <= AREA_MAX:
+        return name
+    name = name.rpartition(",")[0].strip(" ,") or name
+    while len(name.encode("utf-8")) > AREA_MAX and " " in name:
+        name = name.rpartition(" ")[0].strip(" ,")
+    return name.encode("utf-8")[:AREA_MAX].decode("utf-8", "ignore").strip(" ,")
+
+
 # A strict subset of what MeshCore accepts (RegionMap::is_name_char in meshcore-dev/MeshCore: '-', '$', '#', digits and
 # every byte from 'A' up; names up to 30 bytes). Accented letters and symbols such as ^ { | } are left out: MeshCore
 # keys are exact bytes, so a name typed two ways would be two regions, and posts scoped to a region no repeater carries
@@ -199,13 +216,24 @@ class Porch:
 
     @property
     def area(self) -> str:
-        return str(self.cfg.get("area") or "").strip() or self.s.get("area", "")
+        """The area said on air: the owner's, if it fits; else the one looked up; else the owner's, shortened."""
+        typed, found = " ".join(str(self.cfg.get("area") or "").split()), fit_area(self.s.get("auto_area") or self.s.get("area"))
+        return typed if typed and fit_area(typed) == typed else found or fit_area(typed)
+
+    @property
+    def area_note(self) -> str:
+        """Why the porch isn't using the area its owner typed, or ""."""
+        typed = " ".join(str(self.cfg.get("area") or "").split())
+        if fit_area(typed) == typed:
+            return ""
+        return (f'The saved area name is too long to say on air (up to {AREA_MAX} characters), so the porch says '
+                f'"{self.area}". Type just the place, like Springfield, IL.')
 
     def view(self) -> dict:
         problem = self.scope_problem()  # first: it may read openHop's version, shown below
         return {k: self.s.get(k) for k in ("lit", "reason", "area", "auto_area", "lat", "lon", "port", "lit_at", "steps", "done_request",
                                           "remove_pending", "remove_cleared_at")} | {
-            "area": self.area, "repeater_version": self._rv[0], "scope_problem": problem, "air": {
+            "area": self.area, "area_note": self.area_note, "repeater_version": self._rv[0], "scope_problem": problem, "air": {
             k: self._air.get(k) for k in ("heard_1m", "lbt_busy_2m", "busy", "at")}}
 
     def go_dark(self, reason: str) -> None:
@@ -523,12 +551,27 @@ class Porch:
             return True
         return self.quiet_air(quiet_s, float(self.cfg.get("busy_wait_s", 90)))
 
-    def say(self, text: str, quiet_s: float = 5.0, max_s: float = 20.0, gen: int | None = None, still=None) -> bool:
+    def take_turn(self, turn: float, still) -> bool:
+        """After quiet air, `turn` seconds more, listening: porches that heard the same ask also heard the same quiet
+        begin, so it is this wait, different on each, that decides who answers. False as soon as still() is false.
+        If something is on air when the turn comes it may be the other porch's answer, so it is let finish first."""
+        end = time.time() + turn
+        while time.time() < end:
+            if not still():
+                return False
+            time.sleep(min(0.25, max(0.0, end - time.time())))
+        if turn > 0:
+            self.quiet_air(2.0, 10.0)
+        return bool(still())
+
+    def say(self, text: str, quiet_s: float = 5.0, max_s: float = 20.0, gen: int | None = None, still=None,
+            turn: float | None = None) -> bool:
         """Post text in #porchlight, and only there. One post at a time, rate-capped, guard checked right before.
         gen: the dark_gen the caller started under (an answer passes the one from when it was asked); a Turn off since
         then cancels the post, including one that was already inside the guard's slow channel read.
         still: for posts another porch may make first (announcements): after the quiet wait, give the packet log one
-        more pass to show what was just heard, then post only if still() is true."""
+        more pass to show what was just heard, then post only if still() is true.
+        turn: for answers, which another porch may also be giving: after the quiet wait, take_turn(turn, still)."""
         gen = self.dark_gen if gen is None else gen
         text = text.strip()
         if not text:
@@ -551,7 +594,11 @@ class Porch:
             if not self.wait_to_talk(quiet_s, max_s):
                 log.warning("porch: the mesh is busy and never went quiet, dropping %r", text[:40])
                 return False
-            if still is not None:
+            if turn is not None:
+                if not self.take_turn(turn, still or (lambda: True)):
+                    log.info("porch: another porch is answering, dropping %r", text[:40])
+                    return False
+            elif still is not None:
                 # what quiet_air just heard may be another porch's post: it reaches the speaker on the next poll
                 time.sleep(float(self.cfg.get("settle_s", float(self.cfg.get("poll_seconds", 5)) + 2)))
                 self.quiet_air(quiet_s, max_s)

@@ -147,7 +147,7 @@ def render() -> str:
     add("")
     add(f"A post is at most {pc.PACKET_TEXT} bytes of text including the node name (`{pc.NODE_NAME}: `), so at most "
         f"{pc.PACKET_TEXT - len(pc.NODE_NAME) - 2} bytes of message; that is one MeshCore channel message "
-        "(GRP_TXT), encrypted payload at most 99 bytes. Several porches can hear the same ask: the nearest answers first "
+        "(GRP_TXT), encrypted payload at most 99 bytes. Several porches can hear the same ask: once the air is quiet each waits its turn, the nearest usually answers first "
         "and the others hear it and stay quiet, so one ask gets one answer. Porches never answer each other. Porchlight answers only requests: a knock, `help`, "
         "`porchlight regions`, `porchlight region <name>`, or a message of only `#names`; anything else in "
         "`#porchlight` is conversation.")

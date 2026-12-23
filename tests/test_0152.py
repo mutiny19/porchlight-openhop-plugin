@@ -70,6 +70,15 @@ def press(button, typed, version="1.1.5", stored="east"):
     return json.loads(out.stdout)
 
 
+def ASK_FORM(area):
+    """The same script with `area` typed into Area name (tests/test_0153.py)."""
+    page = (ROOT / "plugin" / "ui" / "index.html").read_text()
+    form = page[page.index("// <porch-form>"):page.index("// </porch-form>")]
+    ask = page[page.index("// <porch-ask>"):page.index("// </porch-ask>")]
+    return BUTTONS.replace("FORM", form).replace("ASK", ask).replace(
+        'let note = "";', 'form["p-area"] = ' + json.dumps(area) + '; let note = "";', 1)
+
+
 @node
 @pytest.mark.parametrize("typed", ["#", " # ", "#  ", "east!", "##in", "$private"])
 def test_save_refuses_what_is_not_a_region_and_writes_nothing(typed):

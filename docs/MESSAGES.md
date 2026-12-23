@@ -1,4 +1,4 @@
-# Every message Porchlight sends (0.15.2)
+# Every message Porchlight sends (0.15.3)
 
 Generated from the plugin's own code by `tools/messages.py`; do not edit by hand. Porchlight posts only in `#porchlight`, through its own companion, and nowhere else. Three things can make it post: an answer to someone who asked in `#porchlight`, one part of an earlier answer that person asks for again, and (only if the owner turns them on) an announcement of a channel that just became active. It listens at any distance (channels, names and region names people send in are recorded however far away they were heard) but answers only people within its hop limit.
 
@@ -16,7 +16,7 @@ Generated from the plugin's own code by `tools/messages.py`; do not edit by hand
 | Region scope | none (plain flood) | a region name | optional |
 | Retries | none | no | a post that fails is not sent again |
 
-A post is at most 91 bytes of text including the node name (`Porchlight: `), so at most 79 bytes of message; that is one MeshCore channel message (GRP_TXT), encrypted payload at most 99 bytes. Several porches can hear the same ask: the nearest answers first and the others hear it and stay quiet, so one ask gets one answer. Porches never answer each other. Porchlight answers only requests: a knock, `help`, `porchlight regions`, `porchlight region <name>`, or a message of only `#names`; anything else in `#porchlight` is conversation.
+A post is at most 91 bytes of text including the node name (`Porchlight: `), so at most 79 bytes of message; that is one MeshCore channel message (GRP_TXT), encrypted payload at most 99 bytes. Several porches can hear the same ask: once the air is quiet each waits its turn, the nearest usually answers first and the others hear it and stay quiet, so one ask gets one answer. Porches never answer each other. Porchlight answers only requests: a knock, `help`, `porchlight regions`, `porchlight region <name>`, or a message of only `#names`; anything else in `#porchlight` is conversation.
 
 ## 1. Welcome: the first knock from someone
 

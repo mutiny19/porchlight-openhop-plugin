@@ -35,7 +35,14 @@ class FakePorch:
     def budget(self, tag=""):
         return pc.PACKET_TEXT - len(pc.NODE_NAME) - 2 - len(tag.encode())
 
-    def say(self, text, quiet_s=5, max_s=20):
+    take_turn = pc.Porch.take_turn  # the real wait for this porch's turn
+
+    def quiet_air(self, *a):
+        return True
+
+    def say(self, text, quiet_s=5, max_s=20, still=None, turn=None):
+        if turn is not None and not self.take_turn(turn, still):
+            return False
         self.said.append(text)
         return True
 
@@ -46,7 +53,7 @@ class FakePorch:
 @pytest.fixture
 def speaker(tmp_path):
     s = sp.Speaker(tmp_path, FakePorch(), Store(), lambda: VIEW)
-    s.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "confirm_wait_s": 0})
+    s.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "confirm_wait_s": 0})
     return s
 
 
@@ -114,7 +121,7 @@ def test_other_porches_and_old_traffic_are_never_answered(speaker):
 
 
 def test_stays_quiet_when_another_porch_answers_first(speaker):
-    speaker.configure({"reply_hop_seconds": 0.3, "reply_jitter_seconds": 0})
+    speaker.configure({"reply_hop_seconds": 0.3, "reply_random_steps": 0, "reply_base_seconds": 0})
     speaker.hear({"t": time.time(), "sender": "Cat", "text": "porchlight", "hops": 1})
     speaker.hear({"t": time.time(), "sender": pc.NODE_NAME, "text": "@[Cat] Welcome! Channels active near Shelbyville, IL today: #test", "hops": 2})
     time.sleep(0.6)
@@ -438,7 +445,7 @@ MANY = {"channels": [chan(f"#channel-with-a-long-name-{i}", 50 - i) for i in ran
 def test_a_long_answer_sends_every_channel_and_tags_only_the_first(speaker):
     # max_parts_per_answer 4 (the most an owner can set) still isn't room for all of it: the busiest come first
     speaker.view_fn = lambda: MANY
-    speaker.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "top_count": 8,
+    speaker.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "top_count": 8,
                        "max_parts_per_answer": 4})
     speaker.mark_greeted("Ann")
     out = hear_all(speaker, "Ann", "porchlight")
@@ -453,7 +460,7 @@ def test_a_long_answer_sends_every_channel_and_tags_only_the_first(speaker):
 
 def test_an_answer_takes_at_most_3_posts_by_default(speaker):
     speaker.view_fn = lambda: MANY
-    speaker.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "top_count": 8})
+    speaker.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "top_count": 8})
     speaker.mark_greeted("Ann")
     out = hear_all(speaker, "Ann", "porchlight")
     assert len(out) == 3 and out[0].startswith("@[Ann] 1/3") and out[-1].startswith("3/3 ")
@@ -471,7 +478,7 @@ def test_three_names_sent_in_all_get_an_answer(speaker):
 
 def test_a_part_asked_for_again_fits_with_or_without_the_tag(speaker):
     speaker.view_fn = lambda: MANY
-    speaker.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "top_count": 8})
+    speaker.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "top_count": 8})
     speaker.mark_greeted(LONGEST_NAME)
     first = hear_all(speaker, LONGEST_NAME, "porchlight")
     n = len(first)
@@ -483,10 +490,10 @@ def test_a_part_asked_for_again_fits_with_or_without_the_tag(speaker):
 
 def test_nothing_a_porch_says_is_answered_even_under_another_name(speaker):
     speaker.view_fn = lambda: MANY
-    speaker.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "top_count": 8})
+    speaker.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "top_count": 8})
     (speaker.path.parent / "other").mkdir(exist_ok=True)
     other = sp.Speaker(speaker.path.parent / "other", FakePorch(), Store(), lambda: MANY)
-    other.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "top_count": 8})
+    other.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "top_count": 8})
     porch_output = hear_all(other, "Ann", "porchlight") + hear_all(other, "Bo", "help") \
         + hear_all(other, "Cy", "#first-long-name #second-long-name #third-long-name") + ["#wx (Springfield, IL)"]
     assert len(porch_output) > 4
@@ -500,8 +507,8 @@ def test_two_porches_hearing_each_other_answer_a_knock_once(tmp_path):
     a_dir.mkdir(), b_dir.mkdir()
     a = sp.Speaker(a_dir, FakePorch(), Store(), lambda: VIEW)
     b = sp.Speaker(b_dir, FakePorch(), Store(), lambda: VIEW)
-    a.configure({"reply_hop_seconds": 0.0, "reply_jitter_seconds": 0, "part_gap_s": 0})
-    b.configure({"reply_hop_seconds": 0.4, "reply_jitter_seconds": 0, "part_gap_s": 0})  # b is farther away
+    a.configure({"reply_hop_seconds": 0.0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0})
+    b.configure({"reply_hop_seconds": 0.4, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0})  # b is farther away
 
     def wire(src, dst, name):
         say = src.porch.say
@@ -533,7 +540,7 @@ def test_every_porch_that_heard_a_name_answers_and_the_rest_stay_quiet(tmp_path)
             st.channels["#x"] = Channel("#x", "#x", "discovered", hashtag_secret("#x"), 100)
             st.channels["#x"].found_at, st.channels["#x"].total = time.time() - 86400, 7
         s = sp.Speaker(d, FakePorch(), st, lambda: VIEW)
-        s.configure({"reply_hop_seconds": delay, "reply_jitter_seconds": 0, "part_gap_s": 0, "confirm_wait_s": 0.8})
+        s.configure({"reply_hop_seconds": delay, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "confirm_wait_s": 0.8})
         porches[name] = s
 
     def wire(src_name):
@@ -560,8 +567,8 @@ def test_when_no_porch_heard_a_name_the_nearest_confirms(tmp_path):
     a, b = tmp_path / "a", tmp_path / "b"
     a.mkdir(), b.mkdir()
     near, far = sp.Speaker(a, FakePorch(), Store(), lambda: VIEW), sp.Speaker(b, FakePorch(), Store(), lambda: VIEW)
-    near.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "confirm_wait_s": 0.2})
-    far.configure({"reply_hop_seconds": 0.5, "reply_jitter_seconds": 0, "confirm_wait_s": 0.2})
+    near.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "confirm_wait_s": 0.2})
+    far.configure({"reply_hop_seconds": 0.5, "reply_random_steps": 0, "reply_base_seconds": 0, "confirm_wait_s": 0.2})
     say = near.porch.say
 
     def relay(text, **k):
@@ -579,7 +586,7 @@ def test_when_no_porch_heard_a_name_the_nearest_confirms(tmp_path):
 def test_a_configured_channel_never_heard_is_not_heard_here(speaker):
     from porchlight.core import Channel
     speaker.store.channels["#cfg"] = Channel("#cfg", "#cfg", "hashtag", hashtag_secret("#cfg"), 100)  # total 0
-    speaker.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "confirm_wait_s": 0.5})
+    speaker.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "confirm_wait_s": 0.5})
     speaker.replied_add["ann"] = time.time()  # another porch already answered Ann
     assert hear_all(speaker, "Ann", "#cfg", settle=0.8) == []
 
@@ -593,7 +600,7 @@ def test_a_reply_to_porchlight_is_still_a_knock(speaker):
 
 def test_the_whole_answer_or_nothing_at_the_hourly_cap(speaker):
     speaker.view_fn = lambda: MANY
-    speaker.configure({"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "top_count": 8})
+    speaker.configure({"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "top_count": 8})
     speaker.porch.posts_left = lambda: 1  # room for one post, the answer needs several
     speaker.mark_greeted("Ann")
     assert hear_all(speaker, "Ann", "porchlight") == []

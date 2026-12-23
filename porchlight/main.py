@@ -435,8 +435,9 @@ class Watcher:
                 self.save()
             except OSError as e:
                 log.warning("write failed: %s", e)
-            for _ in range(int(self.cfg.get("poll_seconds", 5) * 10)):
-                if not self.running:
+            for i in range(int(self.cfg.get("poll_seconds", 5) * 10)):
+                # an answer of ours is waiting its turn: read the log every second, to hear another porch in time
+                if not self.running or (i >= 10 and self.speaker.waiting):
                     break
                 time.sleep(0.1)
         self.save(force=True)

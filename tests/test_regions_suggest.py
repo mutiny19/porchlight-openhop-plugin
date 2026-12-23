@@ -11,7 +11,7 @@ from porchlight.core import Store
 
 from test_porchlight import FakePorch, VIEW, hear
 
-FAST = {"reply_hop_seconds": 0, "reply_jitter_seconds": 0, "part_gap_s": 0, "confirm_wait_s": 0}
+FAST = {"reply_hop_seconds": 0, "reply_random_steps": 0, "reply_base_seconds": 0, "part_gap_s": 0, "confirm_wait_s": 0}
 
 
 def scoped(region, ptype=5):
