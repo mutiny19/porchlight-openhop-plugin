@@ -64,6 +64,13 @@ jobs:
           python tools/build_index.py "${args[@]}"
       - name: Add the site's front page and notes for AI agents
         run: cp pages/index.html pages/llms.txt site/
+      # The README's feature video, kept on the media branch. Served from here because GitHub's own file links download it
+      # instead of playing it. If it can't be fetched, the names are published all the same.
+      - name: Add the feature video
+        continue-on-error: true
+        run: |
+          curl -fsSL --retry 3 --max-time 120 -o video.part "https://raw.githubusercontent.com/$GITHUB_REPOSITORY/media/porchlight-feature.mp4"
+          mv video.part site/porchlight-feature.mp4
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site

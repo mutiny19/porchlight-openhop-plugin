@@ -2,6 +2,10 @@
 
 # Porchlight
 
+<a href="https://mutiny19.github.io/porchlight-openhop-plugin/porchlight-feature.mp4"><img src="https://raw.githubusercontent.com/mutiny19/porchlight-openhop-plugin/media/porchlight-feature.png" alt="Play the Porchlight feature video" width="720"></a>
+
+**[Watch the feature video](https://mutiny19.github.io/porchlight-openhop-plugin/porchlight-feature.mp4)** (2:17, with sound; the names and messages in it are made up)
+
 **An openHop plugin that leaves the porch light on for anyone new to the mesh.**
 
 Someone new to MeshCore joins `#porchlight` and sends `porchlight`. The nearest repeater running Porchlight answers
