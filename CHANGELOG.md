@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- **A copyright notice and a credit to keep.** A new `NOTICE` file asks copies and modified versions to keep the credit
+  "Based on Porchlight, started by HOOP" (GPL section 7(b)). The credit is at the foot of Settings, and each code file
+  has a copyright line. The license is still GPL-3.0-only, and nothing changes on air.
+
 ## 0.15.3
 
 Two porches in the same town were answering the same knock at the same moment, one of them wrongly.

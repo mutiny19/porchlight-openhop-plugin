@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Region scopes heard by this repeater: which region each scoped flood belongs to, for `porchlight regions`.
 
 A scoped packet (route TRANSPORT_FLOOD 0 / TRANSPORT_DIRECT 3) carries a 16-bit transport code =

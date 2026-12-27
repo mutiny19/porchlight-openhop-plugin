@@ -1,4 +1,5 @@
 #!/usr/bin/env python3
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 # Porchlight (GPL-3.0-only), a community project: https://github.com/mutiny19/porchlight-openhop-plugin
 """Write a gzip copy beside each of the page's files (plugin/ui). openHop serves the .gz copy to browsers that accept
 it, so the repeater sends about a quarter of the bytes and compresses nothing itself. Run after changing the page;

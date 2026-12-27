@@ -1,0 +1,25 @@
+Porchlight, an openHop plugin
+Copyright (C) 2026 HOOP and Porchlight contributors
+https://github.com/mutiny19/porchlight-openhop-plugin
+
+Porchlight is free software: you can redistribute it and/or modify it under the
+terms of the GNU General Public License, version 3 only. It comes with no
+warranty. The full terms are in the LICENSE file.
+
+Additional term under section 7(b) of the GNU General Public License, version 3
+
+If you convey Porchlight, a modified version of it, or a work based on it, you
+must preserve:
+
+1. this notice and the copyright lines in the source files; and
+2. where the work displays Appropriate Legal Notices (as its Settings page
+   does), this author attribution, with its link:
+
+   Based on Porchlight, started by HOOP.
+   https://github.com/mutiny19/porchlight-openhop-plugin
+
+An unmodified copy already carries this attribution on its Settings page.
+
+This term applies to the parts of the work whose copyright is held by HOOP and
+the Porchlight contributors. Third-party parts keep their own licenses: see
+THIRD-PARTY-LICENSES.md.

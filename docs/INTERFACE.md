@@ -163,6 +163,8 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
 - **Lit, there is no "Light the porch" button** in the porch's sheet; Save leads. Turn off is always there.
 - **Region scopes** show as the porch already counts them (names and how often); they are not placed on the map.
 
+- **The credit and license notice** sit at the foot of Settings, in small text, as `NOTICE` asks.
+
 ## Open questions
 
 - **A phone.** The layout has a bottom sheet for narrow screens that has not been tried on a real phone.

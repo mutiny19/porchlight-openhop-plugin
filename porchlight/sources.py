@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Name sources: public lists of hashtag channel names, fetched now and then and tried as discovery guesses.
 
 A source is {"name", "type", "url", "every_hours"} in config `name_sources`:

@@ -1,4 +1,5 @@
 <!DOCTYPE html>
+<!-- Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE. -->
 <html lang="en">
 <head>
 <meta charset="utf-8">
@@ -2289,6 +2290,11 @@ const SHEETS = {
         row("news", "What's new", v ? `version ${v}${u.can ? " · update " + u.latest + " is ready" : ""}` : "this version's notes", { kind: "notes" }, !!u.can);
         pad.append(ul);
         if (!owner) pad.append(el("div", "sub", "Open Porchlight from the openHop dashboard, signed in, to light the porch and change its settings."));
+        // the legal notice and credit that NOTICE asks every copy to keep
+        const link = (text, href) => { const a = el("a", "", text); a.href = href; a.target = "_blank"; a.rel = "noopener"; a.style.color = "inherit"; return a; }, REPO = "https://github.com/mutiny19/porchlight-openhop-plugin";
+        const credit = el("div", "sub"); credit.append(link("Porchlight", REPO), ", started by ", link("HOOP", "https://mutiny19.github.io/hoop/"),
+          ". © 2026 HOOP and Porchlight contributors. Free software, no warranty: you can share and change it under the ", link("GPL-3.0", REPO + "/blob/main/LICENSE"), ", keeping ", link("this credit", REPO + "/blob/main/NOTICE"), ".");
+        pad.append(credit);
       }); };
     return sh;
   },

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 # Porchlight (GPL-3.0-only), a community project: https://github.com/mutiny19/porchlight-openhop-plugin
 """What the page's map needs that openHop can't tell it: which channel each post belongs to, and whether a person or a
 bot sent it.

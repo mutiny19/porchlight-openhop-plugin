@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Porchlight: an openHop plugin for every channel the repeater hears, and a porch light in #porchlight.
 
 A community project (GPL-3.0-only): https://github.com/mutiny19/porchlight-openhop-plugin

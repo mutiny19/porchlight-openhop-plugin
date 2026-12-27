@@ -151,7 +151,7 @@ def test_the_page_is_one_page_with_its_own_files():
     for f in ("maplibre-gl.js", "maplibre-gl.css"):
         assert (ROOT / "plugin" / "ui" / "assets" / f).is_file()
     # the only thing fetched from the internet is the map's background, and the page works without it
-    hosts = set(re.findall(r'"https?://([a-z0-9.-]+)', page)) - {"local", "www.w3.org", "github.com"}   # a namespace, and a link
+    hosts = set(re.findall(r'"https?://([a-z0-9.-]+)', page)) - {"local", "www.w3.org", "github.com", "mutiny19.github.io"}   # a namespace, and links
     assert hosts <= {"tiles.openfreemap.org", "openfreemap.org", "www.openmaptiles.org", "www.openstreetmap.org"}, hosts
     assert "baseFailed" in page and "@font-face" not in page
     assert "/api/adverts_by_contact_type" in page and "/api/filtered_packets" in page   # openHop's own feeds

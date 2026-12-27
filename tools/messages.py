@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Every message Porchlight can send, rendered by the plugin's own code: python tools/messages.py > docs/MESSAGES.md
 
 Each kind is shown twice: with typical data (what people usually see) and with the longest data the code allows

@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Release notes for the porch page: the installed version's section of the CHANGELOG shipped inside the package."""
 from __future__ import annotations
 

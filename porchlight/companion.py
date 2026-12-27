@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """A tiny client for an openHop companion's frame port (the MeshCore companion protocol over TCP).
 
 Porchlight uses it only to put #porchlight in its own companion's channel slot and to check that slot before every

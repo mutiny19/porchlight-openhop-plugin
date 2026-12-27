@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Updates for installs that openHop doesn't manage.
 
 openHop checks for updates only for plugins installed from its catalogue. A wheel uploaded from the Plugins page (a

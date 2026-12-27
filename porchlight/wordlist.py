@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Starter list of hashtag channel names to try against channel hashes nobody has a key for.
 
 Hashtag channels are public by design: the key is sha256("#name")[:16]. Anything named

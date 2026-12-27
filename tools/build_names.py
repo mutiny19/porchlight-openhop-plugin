@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Build Porchlight's extended channel-name list: names to try against hashtag channels nobody has named yet.
 
 A hashtag channel's key is sha256("#name")[:16], so its name is the only secret, and it is public by design. This list

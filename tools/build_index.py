@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Build Porchlight's shared names catalogue: the one place every porch gets channel names from.
 
 Output (OUT_DIR, published by .github/workflows/names.yml at a permanent address):

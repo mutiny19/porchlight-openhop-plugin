@@ -326,5 +326,6 @@ Porchlight; see [THIRD-PARTY-LICENSES.md](THIRD-PARTY-LICENSES.md)). Its backgro
 [OpenFreeMap](https://openfreemap.org), built on OpenMapTiles with data © OpenStreetMap contributors. The music is Erik
 Satie's Gymnopédie No. 1 (1888, public domain), played by the page itself.
 
-Porchlight is free software under the [GNU General Public License v3.0](LICENSE). Contributions are welcome and
+Porchlight is free software under the [GNU General Public License v3.0](LICENSE), © 2026 HOOP and Porchlight
+contributors. Copies and modified versions must keep the credit in [NOTICE](NOTICE) (GPL section 7(b)). Contributions are welcome and
 preferred over forks: see [CONTRIBUTING.md](CONTRIBUTING.md).

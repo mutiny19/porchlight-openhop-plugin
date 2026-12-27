@@ -1,3 +1,4 @@
+# Copyright (C) 2026 HOOP and Porchlight contributors. GPL-3.0-only; keep this line and the credit in NOTICE.
 """Porchlight backend: polls openHop's packet log, decrypts what it can, writes data/runtime.json for the UI, and (once
 its owner lights the porch) answers in #porchlight through its own companion (porch.py, speaker.py)."""
 
