@@ -20,6 +20,7 @@
   :root[data-theme=dark] { --ink:#f8fafc; --paper:#05070d; --mute:#94a3b8; --rule:rgba(148,163,184,.16); --ember:#fbbf24; --cool:#60a5fa;
     --chalk:#94a3b8; --danger:#f87171; --glass:rgba(13,18,31,.74); --glass-hi:rgba(13,18,31,.93); --edge:rgba(96,165,250,.10);
     --fill:rgba(148,163,184,.09); --depth:0 12px 40px rgba(0,0,0,.45); --depth-1:0 2px 10px rgba(0,0,0,.4); }
+  :root { color-scheme:light; } :root[data-theme=dark] { color-scheme:dark; }   /* the browser's own parts too: open dropdown lists, scrollbars */
   :root[data-porch=lit] { --warm:1; }
   :root { transition:--warm 1.2s var(--ease); }
   * { box-sizing:border-box; }
@@ -28,6 +29,7 @@
   html, body { margin:0; height:100%; overflow:hidden; background:var(--paper); color:var(--ink);
     font:13px/1.35 Inter, -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif; }   /* openHop's own type; no web fonts: the page works off-grid */
   button, input, select { font:inherit; color:inherit; }
+  option { background:var(--paper); color:var(--ink); }
   button { cursor:pointer; }
   h1, h2, h3, p { margin:0; }
   .num { font-variant-numeric:tabular-nums; }
@@ -268,15 +270,14 @@
   .maplibregl-popup-content { font:12px/1.3 Inter, -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif; color:var(--ink); background:var(--glass-hi);
     -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px); border-radius:var(--r-md); box-shadow:var(--depth-1), inset 0 0 0 1px var(--edge); padding:8px 12px; }
   .maplibregl-popup-tip { display:none; }
-  /* markers: this repeater is the house; other porches are lanterns. No boxes: the mark itself, small. */
+  /* markers: this repeater is the house; other porches aren't drawn: nobody here knows where they are. No box: the mark itself, small. */
   .mk { background:none; border:0; padding:0; position:relative; color:var(--ink); display:block; line-height:0;
     filter:drop-shadow(0 0 2px var(--paper)) drop-shadow(0 0 2px var(--paper)); }
   .mk svg { width:28px; height:28px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
   .mk svg .lit { fill:none; }
-  .mk.porch svg { width:18px; height:18px; }
   .mk.lit svg .lit { fill:var(--lamp); stroke:var(--lamp); }
   .mk.dim { opacity:.6; }
-  .far .mk.home svg { width:22px; height:22px; } .far .mk.porch svg { width:14px; height:14px; }
+  .far .mk.home svg { width:22px; height:22px; }
   #darkCard { padding:8px 8px 8px 14px; display:flex; align-items:center; gap:10px; font-weight:500; border-radius:999px; white-space:nowrap; }
 
   /* ---- phones: the panel is a bottom sheet ---- */
@@ -393,7 +394,6 @@
 <div id="layers" class="glass" role="group" aria-label="What the map shows">
   <button type="button" class="btn" data-layer="heat" aria-pressed="true"><svg class="i sm"><use href="#i-heat"/></svg>Where posts start</button>
   <button type="button" class="btn" data-layer="moving" aria-pressed="true"><svg class="i sm"><use href="#i-moving"/></svg>Live messages</button>
-  <button type="button" class="btn" data-layer="porches" aria-pressed="true"><svg class="i sm"><use href="#i-lantern"/></svg>Porches</button>
   <button type="button" class="btn" data-layer="scopes" aria-pressed="false" hidden><svg class="i sm"><use href="#i-tag"/></svg>Region tags</button>
 </div>
 <div id="splash" hidden></div>
@@ -942,7 +942,7 @@
         </select>
         <p class="hint" id="h-p-max-hops" hidden>How far away the light can be seen: anyone who can see it can knock, and Porchlight answers people within that
         many hops. Dim: seen from the doorstep (only people heard directly). Soft: from the front yard. Bright: down the
-        street. Brighter: around the block. Brightest: across the neighbourhood. How far a hop reaches differs from mesh to
+        street. Brighter: around the block. Brightest: across the neighborhood. How far a hop reaches differs from mesh to
         mesh. Porchlight listens at any distance; this only limits who it answers. It is limited to 30 posts an hour and
         is meant for discovery and sharing.</p>
       </div>
@@ -958,7 +958,7 @@
         <input id="p-announce" type="checkbox" class="toggle">
         <p class="hint" id="h-p-announce" hidden>Off by default. When on, a channel heard for the first time, or again after a quiet week, is announced, like
         "#tornadowatch (heard for the first time near Springfield, IL)". People hear about channels that suddenly become
-        active, and neighbouring porches learn the name from the post.</p>
+        active, and neighboring porches learn the name from the post.</p>
       </div>
       <div class="setting">
         <span class="name"><label for="p-ann-hour">Announcement pace</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-ann-hour" aria-label="About announcement pace">i</button></span>
@@ -1236,7 +1236,7 @@ const S = {
   agoH: Math.max(0, Math.min(720, +Q.get("ago") || 0)),
   by: Q.get("by") === "route" ? "route" : "origin",   // the glow: where posts start (or every repeater they passed)
   guesses: Q.get("guesses") === "1", skip: Q.get("skip") === "1", sort: "latest",
-  layers: { heat: true, moving: true, porches: true, scopes: false }, sel: null,
+  layers: { heat: true, moving: true, scopes: false }, sel: null,
 };
 for (const k of (Q.get("off") || "").split(",")) if (k in S.layers) S.layers[k] = false;
 let me = null, NODES = [], ACT = null, SELACT = null, PULSE = null, PORCH = null, SCOPES = null, LINES = null, PREVIEW = null, HOPS = null;
@@ -1426,23 +1426,37 @@ const MM = (() => {
     return { hours, hops: best };
   }
   const areaOf = text => { for (const re of AREA_RES) { const g = re.exec(text || ""); if (g) return g[1].trim(); } return null; };
+  // The area a porch's post names, whole. A long name can be cut off where its post ended ("near Springf"): when another
+  // post has the longer name, the cut one is the same porch. areas(msgs) gives the function that reads a post that way.
+  const otherPorch = m => String(m.sender || "").trim().toLowerCase() === "porchlight" && m.path != null;
+  function areas(msgs = []) {
+    const seen = new Map();   // lower case -> {name, n, cut: only ever seen at the very end of a post}
+    for (const m of msgs) { if (!otherPorch(m)) continue; const name = areaOf(m.text); if (!name) continue;
+      const k = name.toLowerCase(), end = String(m.text).trim().endsWith(name); let a = seen.get(k); if (!a) seen.set(k, a = { name, n: 0, cut: true }); a.n++; if (!end) a.cut = false; }
+    const whole = new Map();
+    for (const [k, a] of seen) { const longer = a.cut ? [...seen.entries()].filter(([q]) => q.length > k.length && q.startsWith(k)).map(e => e[1]) : [];
+      longer.sort((x, y) => x.cut - y.cut || y.n - x.n || y.name.length - x.name.length); whole.set(k, longer.length ? longer[0].name : a.name); }
+    return text => { const name = areaOf(text); return name && (whole.get(name.toLowerCase()) || name); };
+  }
   // Porches heard on air: other porches' posts in #porchlight ({t, sender, text, path}; path null = sent from here),
-  // grouped by the area they name, placed at the first repeater their posts came through. here: this porch {area, lit}.
-  function porches({ msgs = [], here = null, hours = 24 * 30, now = nowS() } = {}) {
-    const out = new Map(), seen = new Set();
+  // grouped by the area they name. A post doesn't say where its porch is: `through` is the repeater that passed its
+  // posts on first (null when its short id fits several, or none), never a place for the porch itself. Only this
+  // repeater's own porch has a place. here: this porch {area, lit}.
+  function porches({ msgs = [], here = null, hours = 24 * 7, now = nowS() } = {}) {
+    const out = new Map(), seen = new Set(), areaIn = areas(msgs);
     for (const m of msgs) {
       const k = `${Math.round(m.t)}|${m.text}`;
-      if (now - m.t > hours * 3600 || String(m.sender || "").trim().toLowerCase() !== "porchlight" || m.path == null || seen.has(k)) continue;
+      if (now - m.t > hours * 3600 || !otherPorch(m) || seen.has(k)) continue;
       seen.add(k);
-      const area = areaOf(m.text);
+      const area = areaIn(m.text);
       if (!area) continue;
-      const path = m.path.map(String), [n, sure] = originOf(path);
-      let p = out.get(area.toLowerCase()); if (!p) out.set(area.toLowerCase(), p = { area, posts: 0, last: 0, hops: null, at: new Map() });
+      const path = m.path.map(String);
+      let p = out.get(area.toLowerCase()); if (!p) out.set(area.toLowerCase(), p = { area, posts: 0, last: 0, hops: null, via: new Map() });
       p.posts++; p.last = Math.max(p.last, m.t); p.hops = p.hops == null ? path.length : Math.min(p.hops, path.length);
-      if (n && n.lat != null) { let a = p.at.get(n.pk); if (!a) p.at.set(n.pk, a = { ...spotOf(n), n: 0, sure }); a.n++; }
+      if (path.length) { const [n, sure] = resolvePath(path)[0]; if (n && sure) inc(p.via, n.name); }
     }
-    const res = [...out.values()].map(p => { const at = [...p.at.values()].sort((a, b) => b.n - a.n); const { at: _, ...rest } = p; return { ...rest, place: at[0] || null }; });
-    if (here && here.area && me) res.push({ area: here.area, posts: 0, last: here.lit ? now : 0, hops: 0, here: true, lit: !!here.lit, by: here.by, place: me.lat != null ? { ...spotOf(me), n: 0, sure: true } : null });
+    const res = [...out.values()].map(({ via, ...p }) => ({ ...p, through: (most(via, 1)[0] || [null])[0], place: null }));
+    if (here && here.area && me) res.push({ area: here.area, posts: 0, last: here.lit ? now : 0, hops: 0, here: true, lit: !!here.lit, by: here.by, through: null, place: me.lat != null ? { ...spotOf(me), n: 0, sure: true } : null });
     res.sort((a, b) => (a.here ? 0 : 1) - (b.here ? 0 : 1) || b.last - a.last);
     return { hours, porches: res };
   }
@@ -1461,7 +1475,7 @@ const MM = (() => {
     if (r.type === 5 && payload.length >= 2) { const h = payload.slice(0, 2).toUpperCase(), names = hashes[h] || []; label = names.join("/") || "CHAN " + h; if (names.length === 1) chan = names[0]; }
     return { id: r.id, ts: r.timestamp, type: tname, label, route: r.route, chan, person: null, rssi: r.rssi, snr: r.snr, dup: !!r.is_duplicate, relayed: !!r.transmitted && !ownTx, tx: ownTx, hops: stops, origin, hash: r.packet_hash };
   }
-  return { km, nodeFrom, setNodes, setIndex, resolvePath, areaOf, activity, routes, reach, pulse, hops, porches, build };
+  return { km, nodeFrom, setNodes, setIndex, resolvePath, areaOf, areas, activity, routes, reach, pulse, hops, porches, build };
 })();
 // </map-math>
 
@@ -1486,6 +1500,9 @@ function porchMsgs() {   // what was said in #porchlight, as this repeater heard
   return ((c && c.msgs) || []).map(m => { let path = m.path; if (typeof path === "string") { try { path = JSON.parse(path); } catch (e) { path = []; } }
     return { t: m.t || 0, sender: m.sender || "", text: m.text || "", path: path == null ? null : path, snr: m.snr, rssi: m.rssi, heard: m.heard }; });
 }
+// The area another porch's post names, with cut-off names made whole from its other posts.
+let areaFrom = null, areaFn = null;
+const areaIn = text => { const r = runtime(); if (!areaFn || areaFrom !== r) { areaFrom = r; areaFn = MM.areas(porchMsgs()); } return areaFn(text); };
 function scopesNow() {   // region scopes heard here, as the porch already counts them
   const r = runtime().regions || {}, top = (r.top || []).map(x => [x.name, x.count]), unknown = r.unknown || 0;
   return { packets: top.reduce((n, x) => n + x[1], 0) + unknown, regions: unknown ? top.concat([["?", unknown]]) : top, unknown, spots: [], keys: r.carried || 0 };
@@ -1515,7 +1532,7 @@ const getJSON = async url => {
   if (what === "reach") return MM.reach(a);
   if (what === "pulse") return MM.pulse({ days: Math.max(1, Math.min(31, num("days", 28))), first: Object.fromEntries(((OWNER && OWNER.channels) || []).filter(c => c.first && c.kind !== "unknown").map(c => [c.name, c.first])) });
   if (what === "hops") return MM.hops();
-  if (what === "porches") { const p = (OWNER && OWNER.porch) || {}; return { ...MM.porches({ msgs: porchMsgs(), here: p.area ? { area: p.area, lit: !!p.lit, by: "Porchlight" } : null }), listed: [] }; }
+  if (what === "porches") { const p = (OWNER && OWNER.porch) || {}; return { ...MM.porches({ msgs: porchMsgs(), here: p.area ? { area: p.area, lit: !!p.lit, by: "Porchlight" } : null }) }; }
   if (what === "scopes") return scopesNow();
   if (what === "about") { const r = runtime().release || {}; return { version: r.version || "", notes: r.notes || "", all: r.all || "" }; }
   throw new Error("unknown " + what);
@@ -1557,10 +1574,10 @@ let knownPorches = null;
 async function loadPorches() {
   try {
     PORCH = await getJSON("api/porches");
-    const areas = new Set((PORCH.porches || []).filter(p => !p.here).map(p => p.area));
-    if (knownPorches) for (const a of areas) if (!knownPorches.has(a)) newPorch(a);
+    const areas = new Set(otherPorches().map(p => p.area)), lately = new Set(otherPorches().filter(p => Date.now() / 1000 - p.last < 300).map(p => p.area));   // older posts are history, not news
+    if (knownPorches) for (const a of lately) if (!knownPorches.has(a) && ![...knownPorches].some(k => a.toLowerCase().startsWith(k.toLowerCase()))) newPorch(a);   // a cut-off name now heard whole is no new porch
     knownPorches = areas;
-    drawPorches(); status(); porchState(); if (S.sel && S.sel.kind === "porch") renderBody();
+    status(); porchState(); renderDoing(); if (S.sel && S.sel.kind === "porch") renderBody();
   } catch (e) {}
 }
 async function loadScopes() {
@@ -1630,7 +1647,7 @@ map.on("load", () => {
       else open({ kind: "rep", id: p.pk }); });
   }
   for (const [id, fc] of [["home", homeFC], ["reach", reachFC], ["nodes", nodeFC], ["spots", spotFC], ["lines", lineFC], ["scopes", scopeFC]]) setData(id, fc);
-  syncLayers(); placeHome(); drawPorches(); padMap(true); if (!fitted) fitToData();
+  syncLayers(); placeHome(); padMap(true); if (!fitted) fitToData();
 });
 function applyTheme() {
   const T = THEMES[theme];
@@ -1650,8 +1667,9 @@ function applyTheme() {
 }
 matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { if (themePref === "auto" && !Q.get("theme")) { theme = themeOf("auto"); applyTheme(); } });
 
-// ---- porches: every porch is a little house with a porch lamp. Yours is larger and glows on the map when lit. ------
-let homeMk = null, darkMk = null, porchMarkers = [];
+// ---- this repeater's porch: a little house, its lamp on and glowing on the map when lit. Other porches are listed in
+// the panel, not drawn: their posts say which area they serve, never where they are. ------
+let homeMk = null, darkMk = null;
 function markSvg() {
   const s = document.createElementNS("http://www.w3.org/2000/svg", "svg"); s.setAttribute("viewBox", "0 0 24 24"); s.setAttribute("aria-hidden", "true");
   const u = document.createElementNS("http://www.w3.org/2000/svg", "use"); u.setAttribute("href", "#i-home"); s.append(u); return s;
@@ -1671,24 +1689,19 @@ function placeHome() {
 const porchLit = () => OWNER && OWNER.signedIn && OWNER.porch ? !!OWNER.porch.lit : !!(PORCH && (PORCH.porches || []).find(p => p.here && p.lit));
 const porchKnown = () => !!(OWNER && OWNER.signedIn && OWNER.porch) || !!(PORCH && (PORCH.porches || []).some(p => p.here));
 let wasLit = null;
-function porchChip() {   // how many porches are on the map: this repeater's own counts while it is lit
-  const others = PORCH ? (PORCH.porches || []).filter(p => !p.here).length + listedOnly().length : 0;
-  document.querySelector('[data-layer="porches"]').lastChild.textContent = `Porches · ${others + (porchLit() ? 1 : 0)}`;
-}
 function porchState() {
   const lit = porchLit(), known = porchKnown();
-  porchChip();
   document.documentElement.dataset.porch = !known ? "unknown" : lit ? "lit" : "dark";
   $("mark").classList.toggle("lamp-on", lit);
-  // a porch that isn't lit isn't a porch on the map: just this repeater's house, no lamp. The same with Porches switched off.
-  const onMap = lit && S.layers.porches, mark = onMap ? "#i-home" : "#i-house";
+  // a porch that isn't lit isn't a porch on the map: just this repeater's house, no lamp
+  const mark = lit ? "#i-home" : "#i-house";
   $("mark").querySelector("use").setAttribute("href", lit ? "#i-home" : "#i-house");
-  if (homeMk) { const e = homeMk.getElement(); e.classList.toggle("lit", onMap); e.classList.remove("dim"); e.querySelector("use").setAttribute("href", mark);
+  if (homeMk) { const e = homeMk.getElement(); e.classList.toggle("lit", lit); e.classList.remove("dim"); e.querySelector("use").setAttribute("href", mark);
     e.setAttribute("aria-label", lit ? "This repeater: its porch is lit" : "This repeater"); e.title = e.getAttribute("aria-label");
     let d = e.querySelector(".dot"); const need = ownerNeeds();
     if (need && !d) e.append(el("span", "dot")); if (!need && d) d.remove(); }
   $("markDot").hidden = !ownerNeeds(); $("gearDot").hidden = !(OWNER && OWNER.update && OWNER.update.can);
-  homeFC.features = me && me.lat != null ? [{ type: "Feature", geometry: { type: "Point", coordinates: [me.lon, me.lat] }, properties: { lit: lit && S.layers.porches ? 1 : 0 } }] : [];
+  homeFC.features = me && me.lat != null ? [{ type: "Feature", geometry: { type: "Point", coordinates: [me.lon, me.lat] }, properties: { lit: lit ? 1 : 0 } }] : [];
   setData("home", homeFC);
   // the owner's dark porch: an invitation beside the house
   const invite = !!(OWNER && OWNER.signedIn && OWNER.porch && !lit && me && me.lat != null && !(S.sel && S.sel.kind === "home"));
@@ -1704,34 +1717,12 @@ function porchState() {
 }
 function porchText(p) {
   if (p.here) return `this repeater's porch, ${p.lit ? "lit" : "dark for now"}`;
-  return `${plural(p.posts, "post")} heard, last ${agoText(p.last)}` +
-    (p.place ? `, came in through ${p.place.sure ? "" : "about "}${cleanName(p.place.name)}` : "") + (p.hops != null ? `, ${plural(p.hops, "hop")} away` : "");
+  return `${plural(p.posts, "post")} heard, last ${agoText(p.last)}, ` +
+    (!p.hops ? "heard directly" : `${plural(p.hops, "hop")} away${p.through ? `, first passed on by ${cleanName(p.through)}` : ""}`);
 }
-const listedOnly = () => { const heard = new Set(((PORCH && PORCH.porches) || []).map(p => p.area.toLowerCase()));
-  return ((PORCH && PORCH.listed) || []).filter(l => !heard.has(String(l.area).toLowerCase())); };
-function drawPorches() {
-  for (const m of porchMarkers) m.remove();
-  porchMarkers = [];
-  // the switch is for other porches (this one is always the house): it shows only when there are any
-  porchChip();
-  if (!PORCH || !S.layers.porches) return;
-  const at = {};
-  for (const p of PORCH.porches || []) {
-    if (!p.place || p.here) continue;
-    const i = at[p.place.pk] = (at[p.place.pk] || 0) + 1, fresh = Date.now() / 1000 - p.last < 3 * 86400;
-    const b = marker("porch " + (fresh ? "lit" : "dim"), `A porch near ${p.area}`, () => open({ kind: "porch", id: p.area }));
-    porchMarkers.push(new maplibregl.Marker({ element: b, anchor: "bottom", offset: [(i - 1) * 14, -6] }).setLngLat([p.place.lon, p.place.lat]).addTo(map));
-  }
-  for (const l of listedOnly()) {
-    if (l.lat == null || l.lon == null) continue;
-    const b = marker("porch dim", `A porch listed by its owner: ${l.area}`, () => open({ kind: "porch", id: l.area }));
-    porchMarkers.push(new maplibregl.Marker({ element: b, anchor: "bottom", offset: [0, -6] }).setLngLat([l.lon, l.lat]).addTo(map));
-  }
-}
+const otherPorches = () => ((PORCH && PORCH.porches) || []).filter(p => !p.here);
 function newPorch(area) {   // first heard while this page is open
   moment("lantern", "It will answer people nearer to it; yours stays quiet for them.", `Another porch heard, near ${area}.`);
-  const p = (PORCH.porches || []).find(x => x.area === area);
-  if (p && p.place) addPop([p.place.lon, p.place.lat], THEMES[theme].glow, 1.4, true);
 }
 
 // ---- repeaters within the porch's reach (by hops really seen, not distance) ------------------------------------
@@ -1752,7 +1743,7 @@ function syncLayers() {
   if (map.getLayer("scope-ring")) map.setLayoutProperty("scope-ring", "visibility", vis(S.layers.scopes));
   $("legend").style.visibility = S.layers.heat ? "" : "hidden";
   document.querySelector('[data-layer="heat"]').lastChild.textContent = S.by === "origin" ? "Where posts start" : "Where posts travel";
-  drawPorches(); drawScopes(); porchState();
+  drawScopes(); porchState();
 }
 for (const b of document.querySelectorAll("#layers .btn")) b.onclick = () => {
   const k = b.dataset.layer; S.layers[k] = !S.layers[k];
@@ -1799,8 +1790,7 @@ function open(sel, opts = {}) {
   if (!S.sel) { reachMax = 0; drawReach(); if (opener && document.contains(opener)) opener.focus(); opener = null; }
 }
 function flyTo(sel) {
-  const at = sel.kind === "rep" || sel.kind === "home" ? nodeOf(sel.id || (me && me.pk))
-    : sel.kind === "porch" ? ((PORCH.porches || []).find(p => p.area === sel.id) || {}).place || (PORCH.listed || []).find(l => l.area === sel.id) : null;
+  const at = sel.kind === "rep" || sel.kind === "home" ? nodeOf(sel.id || (me && me.pk)) : null;
   if (at && at.lat != null) map.easeTo({ center: [at.lon, at.lat], zoom: Math.max(map.getZoom(), 10.5), duration: calm ? 0 : 800 });
 }
 function renderBody() {
@@ -1840,7 +1830,7 @@ function buildList() {
   find.onblur = () => setTimeout(() => { if (!find.value && !found.contains(document.activeElement)) fw.hidden = true; }, 150);
   const doing = el("div"); doing.id = "doing"; doing.hidden = true;
   wrap.append(doing);
-  const head = el("div", "head"), h = el("h2", "", "The neighbourhood"); h.id = "listTitle";
+  const head = el("div", "head"), h = el("h2", "", "The neighborhood"); h.id = "listTitle";
   const hood = el("div"); hood.id = "hood";
   const seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Order");
   for (const [k, t] of [["latest", "Last heard"], ["busiest", "Busiest"], ["newest", "Newest"]]) { const b = el("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", String(S.sort === k));
@@ -1932,18 +1922,22 @@ function renderDoing() {
   // the conversation itself: the last few things said there, newest first
   const talk = el("button", "talk"); talk.type = "button"; talk.title = "Open #porchlight"; talk.onclick = () => open({ kind: "chan", id: "#porchlight" });
   for (const m of all.slice(0, 4)) { const [kind] = talkKind(m), r = el("span", "line" + (kind === "reply" ? " mine" : "")), say = el("span", "say");
-    say.append(el("b", "", kind === "reply" ? "Your porch" : kind === "other" ? `Porch${MM.areaOf(m.text) ? " near " + MM.areaOf(m.text) : " nearby"}` : (m.sender || "Someone")), " ", m.text);
+    say.append(el("b", "", kind === "reply" ? "Your porch" : kind === "other" ? `Porch${areaIn(m.text) ? " near " + areaIn(m.text) : " nearby"}` : (m.sender || "Someone")), " ", m.text);
     r.append(el("span", "when", agoText(m.t).replace(" ago", "")), say); talk.append(r); }
   if (all.length) d.append(talk); else d.append(el("span", "l", "Nothing has been said in #porchlight yet."));
   // Porches learn from each other: the channel names other porches said in #porchlight are names this porch now tries,
   // and the ones it then found in use here are channels it reads because another porch said so.
   const taught = new Map(), reads = new Set(OWNER.channels.filter(c => c.kind !== "unknown").map(c => String(c.name).toLowerCase()));
   for (const m of all) { if (m.sender !== "Porchlight" || m.path == null) continue; const names = namesIn(m.text); if (!names.length) continue;
-    const area = MM.areaOf(m.text) || "nearby"; if (!taught.has(area)) taught.set(area, new Set()); for (const n of names) taught.get(area).add(n); }
+    const area = areaIn(m.text) || "nearby"; if (!taught.has(area)) taught.set(area, new Set()); for (const n of names) taught.get(area).add(n); }
   const lt = el("span", "t"); lt.append("Learned from other porches"); d.append(lt);
-  if (!taught.size) d.append(el("span", "l", "No other porch heard yet. When one is, the channel names it shares are tried here too, and the map lights up where they came from."));
+  if (!taught.size) d.append(el("span", "l", "No other porch heard yet. When one is, the channel names it shares are tried here too."));
   for (const [area, names] of [...taught].slice(0, 3)) { const list = [...names], inUse = list.filter(n => reads.has(n)), r = el("span", "l");
     r.append(el("b", "", area === "nearby" ? "A porch nearby:" : `Porch near ${area}:`), ` ${plural(list.length, "name")} (${list.slice(0, 4).join(", ")}${list.length > 4 ? "…" : ""})${inUse.length ? `, ${inUse.length} in use here` : ""}.`); d.append(r); }
+  const heard = otherPorches();   // by the area they name; the map can't show them, their posts don't say where they are
+  if (heard.length) { const ht = el("span", "t"); ht.append("Porches heard, last 7 days"); d.append(ht);
+    for (const p of heard.slice(0, 5)) { const b = el("button", "talk"); b.type = "button"; b.onclick = () => open({ kind: "porch", id: p.area }); const r = el("span", "l"); r.append(el("b", "", `Near ${p.area}:`), ` ${porchText(p)}.`); b.append(r); d.append(b); }
+    if (heard.length > 5) d.append(el("span", "l", `And ${heard.length - 5} more: search for a porch by its area.`)); }
   const recent = lately.filter(x => now - x.t < 3600 && !/^(Knock|Your porch answered|Asked in|A channel name for)/.test(x.text)).slice(0, 2);
   if (recent.length) { d.append(el("span", "t", "Also just now"));
     for (const x of recent) { const r = el("span", "l late"); r.append(el("b", "", agoText(x.t)), " ", x.text.length > 110 ? x.text.slice(0, 108) + "…" : x.text); d.append(r); } }
@@ -2214,11 +2208,10 @@ const SHEETS = {
   },
   porch(sel) {
     const sh = { title: `Porch near ${sel.id}`, icon: "home" };
-    sh.update = () => { const p = PORCH && (PORCH.porches || []).find(x => x.area === sel.id), l = PORCH && (PORCH.listed || []).find(x => x.area === sel.id);
-      draw(sh, [p && p.posts, p && p.last, !!l], pad => {
-        pad.append(el("div", "sub", p ? porchText(p) + "." : "Listed by its owner, not heard here yet."));
-        pad.append(el("div", "sub", "Shown at the repeater its posts came in through, not where the porch itself is."));
-        if (l && l.issue) { const a = el("a", "btn", "Not lit anymore? Tell its owner on GitHub"); a.href = l.issue; a.target = "_blank"; a.rel = "noopener"; const d = el("div", "acts"); d.append(a); pad.append(d); }
+    sh.update = () => { const p = otherPorches().find(x => x.area === sel.id);
+      draw(sh, [p && p.posts, p && p.last, p && p.through], pad => {
+        pad.append(el("div", "sub", p ? porchText(p) + "." : "Not heard here in the last 7 days."));
+        pad.append(el("div", "sub", "It isn't on the map: a porch's posts name the area it serves, not where it is. A repeater that passes them on isn't the porch."));
       }); };
     return sh;
   },
@@ -2232,7 +2225,7 @@ const SHEETS = {
     const sh = { title: "Region scopes", icon: "tag", note: "", bad: false, nb: null, nbAt: 0 };
     const norm = n => String(n || "").replace(/^#/, "").toLowerCase();
     sh.update = () => {
-      // what this repeater's direct neighbours carry: openHop asks them itself and keeps the answers
+      // what this repeater's direct neighbors carry: openHop asks them itself and keeps the answers
       if (OWNER && OWNER.signedIn && Date.now() - sh.nbAt > 300000) { sh.nbAt = Date.now();
         PL.api("/api/neighbor_scopes").then(d => { sh.nb = d && typeof d === "object" ? d : {}; sh.update(); }).catch(() => { sh.nb = sh.nb || {}; }); }
       const R = runtime().regions || {}, p = (OWNER && OWNER.porch) || {}, f = (OWNER && OWNER.fields) || {}, added = ((OWNER && OWNER.cfg) || {}).regions_added || [];
@@ -2249,15 +2242,15 @@ const SHEETS = {
           (R.new_heard || []).length ? el("div", "hint", `First heard lately: ${(R.new_heard || []).slice(0, 8).map(x => `${x.name} (${agoText(x.first)})`).join(", ")}.`) : null);
         const learned = R.learned || [];
         group("Names learned, not carried here", learned.length ? chips(learned.slice(0, 40), x => `${x.name}${x.matched ? " · matched " + x.matched : ""}`) : el("div", "hint", "None yet. People suggest a region by sending “porchlight region <name>” in #porchlight; every porch that hears it remembers the name."),
-          el("div", "hint", "Suggested by people in #porchlight, carried by a neighbour, or added below. A suggestion never changes what this repeater relays: the name is kept, and “matched” means tagged messages heard here fit it. To relay one of these regions, add it in openHop."));
-        // neighbours' regions, from openHop
+          el("div", "hint", "Suggested by people in #porchlight, carried by a neighbor, or added below. A suggestion never changes what this repeater relays: the name is kept, and “matched” means tagged messages heard here fit it. To relay one of these regions, add it in openHop."));
+        // neighbors' regions, from openHop
         const nb = sh.nb ? Object.entries(sh.nb).filter(([, v]) => v && typeof v === "object" && v.responded_at && v.scopes != null) : null, tally = new Map();
         for (const [, v] of nb || []) for (const n of String(v.scopes).split(",").map(x => x.trim()).filter(x => x && x !== "*")) tally.set(n, (tally.get(n) || 0) + 1);
         const extra = [...tally].filter(([n]) => !carried.has(norm(n))).sort((a, b) => b[1] - a[1]);
-        group("What your neighbours carry", !nb ? el("div", "hint", "Asking openHop…") : !nb.length ? el("div", "hint", "openHop hasn't heard from its direct neighbours about their regions yet (or this openHop doesn't ask).")
-          : el("div", "hint", !tally.size ? `${plural(nb.length, "neighbour")} answered openHop, and none of them carry a named region: they pass on unscoped messages only.`
-            : `${plural(nb.length, "neighbour")} answered openHop, with ${plural(tally.size, "region")} between them; ${extra.length ? `${extra.length} of those this repeater doesn't carry:` : "this repeater carries all of them."}`),
-          extra.length ? chips(extra.slice(0, 40), ([n, c]) => `${n} · ${plural(c, "neighbour")}`) : null);
+        group("What your neighbors carry", !nb ? el("div", "hint", "Asking openHop…") : !nb.length ? el("div", "hint", "openHop hasn't heard from its direct neighbors about their regions yet (or this openHop doesn't ask).")
+          : el("div", "hint", !tally.size ? `${plural(nb.length, "neighbor")} answered openHop, and none of them carry a named region: they pass on unscoped messages only.`
+            : `${plural(nb.length, "neighbor")} answered openHop, with ${plural(tally.size, "region")} between them; ${extra.length ? `${extra.length} of those this repeater doesn't carry:` : "this repeater carries all of them."}`),
+          extra.length ? chips(extra.slice(0, 40), ([n, c]) => `${n} · ${plural(c, "neighbor")}`) : null);
         const i = el("input", "field"); i.placeholder = "in, us-in, mytown"; i.setAttribute("aria-label", "Region names to add"); i.spellcheck = false;
         const go = async () => { const names = i.value.split(/[\s,]+/).filter(Boolean), val = i.value.trim(); if (!names.length) return;
           if (sh.sure !== val) { sh.sure = val; sh.bad = false; sh.note = `Add ${names.join(", ")}? A region name can't be taken back. Press Add again to confirm.`; sh.keep = val; sh.update(); return; }
@@ -2331,7 +2324,7 @@ const SHEETS = {
         check("Echoes (the same message heard again)", show.dups, v => { show.dups = v; localStorage.setItem("pl-show", JSON.stringify(show)); }));
       group("Live messages", ...types, check("Pause", paused, v => { paused = v; if (!v) missed = 0; status(); }, "Messages keep being counted while paused."));
       const glow = [radios("by", [["origin", "Where posts start"], ["route", "Everywhere they travel"]], S.by, v => { S.by = v; reachCache.clear(); syncLayers(); loadActivity(); saveUrl(); sh.update(); }),
-        el("div", "hint", S.by === "origin" ? "Each post counts once, at the first repeater that carried it: the sender's neighbourhood." : "Each post counts at every repeater it passed. Repeaters near here carry nearly everything, so they always look busy."),
+        el("div", "hint", S.by === "origin" ? "Each post counts once, at the first repeater that carried it: the sender's neighborhood." : "Each post counts at every repeater it passed. Repeaters near here carry nearly everything, so they always look busy."),
         check("Show rough locations too", S.guesses, v => { S.guesses = v; drawHeat(); saveUrl(); }, "Places that are a best guess, drawn fainter.")];
       if (S.by === "route") glow.push(check("Leave out the last hop into this repeater", S.skip, v => { S.skip = v; loadActivity(); saveUrl(); }));
       group("The glow", ...glow);
@@ -2867,7 +2860,7 @@ const talkKind = m => {
   if (m.sender !== "Porchlight") { const a = asksPorch(m.text);
     return a === "knock" ? ["knock", "Knock at the porch"] : a === "names" ? ["knock", "A channel name for the porch"] : a === "help" ? ["knock", "Asked in #porchlight"] : ["chat", "Said in #porchlight"]; }
   if (m.path == null) return ["reply", "Your porch answered"];
-  const area = MM.areaOf(m.text), names = namesIn(m.text);   // another porch: the channel names it says are names this porch now tries
+  const area = areaIn(m.text), names = namesIn(m.text);   // another porch: the channel names it says are names this porch now tries
   return ["other", names.length ? `Learned from the porch${area ? " near " + area : " nearby"}` : `Another porch answered${area ? " near " + area : ""}`];
 };
 const namesIn = text => [...new Set((String(text || "").match(/#[a-z0-9][a-z0-9_-]{1,30}/gi) || []).map(x => x.toLowerCase()))].filter(x => x !== "#porchlight");
@@ -2911,7 +2904,7 @@ function splashTalk(m) {
   const stops = [];   // a knock, or another porch: drawn along the way it came in
   for (const [n, sure] of MM.resolvePath(path)) if (n && n.lat != null && !(stops.length && stops[stops.length - 1].key === n.pk)) stops.push({ ll: [n.lon, n.lat], key: n.pk, name: n.name, sure });
   if (calm) return;
-  if (stops.length) { for (const [i, size] of [2.5, 4].entries()) setTimeout(() => addPop(stops[0].ll, glow, size, i === 0), i * 220);
+  if (stops.length) { if (kind === "knock") for (const [i, size] of [2.5, 4].entries()) setTimeout(() => addPop(stops[0].ll, glow, size, i === 0), i * 220);
     addBeam(stops.concat([{ ll: home, key: "me", name: null, sure: true }]), glow, false, () => { addPop(home, glow, 3.5, true); setTimeout(() => addPop(home, glow, 5), 240); }, kind === "knock" ? "knock" : learned.length ? `learned ${learned[0]}` : "porch", null); }
   else { addPop(home, glow, 3.5, true); setTimeout(() => addPop(home, glow, 5), 240); }
 }
@@ -3016,9 +3009,9 @@ function scopeReach(name) {
   if (OH.keys && !key) { out.bad = true; parts.push(`This repeater doesn't carry ${n}, so it wouldn't relay that region's messages itself. Pick a region it carries, or add ${n} in openHop first.`); }
   else if (key && !key.allow) { out.bad = true; parts.push(`This repeater has ${n} set to deny in openHop, so it doesn't relay that region.`); }
   if (OH.nb && OH.nb.length) { const c = OH.nb.filter(list => list.includes(low)).length;
-    if (!c) { out.bad = true; parts.push(`None of the ${plural(OH.nb.length, "neighbour")} that answered openHop carry ${n}: its posts would stop at this repeater.`); }
-    else parts.push(`${c} of ${plural(OH.nb.length, "neighbour")} that answered openHop carry ${n}.`); }
-  else if (OH.nb) parts.push("openHop hasn't heard which regions the neighbours carry yet, so it can't be told how far these posts would go.");
+    if (!c) { out.bad = true; parts.push(`None of the ${plural(OH.nb.length, "neighbor")} that answered openHop carry ${n}: its posts would stop at this repeater.`); }
+    else parts.push(`${c} of ${plural(OH.nb.length, "neighbor")} that answered openHop carry ${n}.`); }
+  else if (OH.nb) parts.push("openHop hasn't heard which regions the neighbors carry yet, so it can't be told how far these posts would go.");
   parts.push(heard ? `${plural(heard.count, "message")} tagged ${n} heard here lately.` : `No messages tagged ${n} heard here lately.`);
   parts.push(`A scope never changes what the porch hears. It limits where its own posts travel: only repeaters carrying ${n} pass them on, so someone knocking from outside ${n} may not get the answer.`);
   out.text = parts.join(" "); return out;

@@ -79,10 +79,11 @@ One screen, opened from openHop's Plugins page: a map of what the repeater hears
 
 - **The porch light** is a switch at the top, with its state in words. Lit, the repeater is a house with its lamp on.
 - **`#porchlight` comes first**, because it is the one channel the porch speaks in: whether it is answering, the last
-  things said there, today's asks and answers, and what other porches have taught this one.
+  things said there, today's asks and answers, what other porches have taught this one, and which
+  porches were heard. Those aren't on the map: a porch's posts say which area it serves, not where it is.
 - **A knock slides out beside the panel** as it happens: who asked, the way it came in, the signal, then each part of
   the porch's answer as it is sent, or why it stayed quiet. The knock is drawn on the map along the way it came.
-- **The neighbourhood** is every channel the repeater hears: its kind, today's count, the last day by the hour, its
+- **The neighborhood** is every channel the repeater hears: its kind, today's count, the last day by the hour, its
   last 100 messages, and where its posts start and travel. A channel without a key shows signal and timing.
 - **The map** glows where people post. Live messages cross it in their channel's colour, and with Music on each hop
   plays the next beat of Satie's Gymnopédie No. 1.
@@ -208,7 +209,7 @@ name by posting `#name` in `#porchlight`; it stays on the porches that hear it.
   Porchlight uses it only for the calls listed below and sends it only to the repeater's own API (`api_base`, normally
   `http://127.0.0.1:8000`). It is stored in the plugin's settings; **Remove** revokes it.
 - **openHop API calls.** Read: packet log (`filtered_packets`, `recent_packets`, `packet_by_hash`), `stats`,
-  `identities`, `transport_keys`, `neighbor_scopes` (what openHop's direct neighbours say they carry), the plugin's
+  `identities`, `transport_keys`, `neighbor_scopes` (what openHop's direct neighbors say they carry), the plugin's
   own settings and runtime. Write: create and delete its own companion identity, set its name, send in `#porchlight`.
   The page itself, with your dashboard sign-in, also reads the repeaters and where they are
   (`adverts_by_contact_type`), `stats`, live packets (`filtered_packets`, every 2.5 seconds while its tab is visible),
