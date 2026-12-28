@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 0.15.5
+
+Only the notices changed: what a porch hears, answers and sends is the same as in 0.15.4.
 
 - **A copyright notice and a credit to keep.** A new `NOTICE` file asks copies and modified versions to keep the credit
   "Based on Porchlight, started by HOOP" (GPL section 7(b)). The credit is at the foot of Settings, and each code file
