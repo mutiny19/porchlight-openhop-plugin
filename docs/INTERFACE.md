@@ -143,7 +143,7 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
   allow or deny). So scoped traffic reaches a repeater directly, or through repeaters that carry its region.
 - So: **carrying a region is openHop's setting and the repeater owner's decision.** Porchlight never writes it.
   Porchlight listens (names the scoped traffic it hears), learns region names (from people in `#porchlight`, from other
-  porches, from the owner, and from what openHop's neighbours say they carry), and can keep its own posts inside one
+  porches, from the owner, and from what openHop's neighbors say they carry), and can keep its own posts inside one
   region (the porch's Region scope, sent as the scope of each post).
 - A region suggested on air is a name to try, nothing more. The owner sees it under "learned, not carried here" and
   decides in openHop whether to carry it.

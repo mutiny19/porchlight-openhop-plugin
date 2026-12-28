@@ -16,6 +16,7 @@ same as in 0.15.3.
 - **The Porches button is gone from the map,** as it has nothing left to show or hide. This repeater's own porch
   still shows as the house with its lamp on.
 - **Lists in Settings can be read in dark mode.** An open dropdown list had light text on a light background.
+- The page says "neighborhood" and "neighbors", the American spelling, throughout.
 
 ## 0.15.3
 

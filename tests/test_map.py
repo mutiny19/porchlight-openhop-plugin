@@ -301,9 +301,9 @@ def test_choosing_a_region_scope_says_plainly_how_far_the_porchs_posts_would_go(
     assert out.returncode == 0, out.stderr[-600:]
     none, good, lonely, absent, denied = json.loads(out.stdout)
     assert not none["bad"] and "every repeater" in none["text"] and "default" in none["text"]
-    assert not good["bad"] and "1 of 2 neighbours" in good["text"] and "4 messages tagged us-in" in good["text"]
+    assert not good["bad"] and "1 of 2 neighbors" in good["text"] and "4 messages tagged us-in" in good["text"]
     assert "never changes what the porch hears" in good["text"]
-    assert lonely["bad"] and "None of the 2 neighbours" in lonely["text"] and "would stop at this repeater" in lonely["text"]
+    assert lonely["bad"] and "None of the 2 neighbors" in lonely["text"] and "would stop at this repeater" in lonely["text"]
     assert absent["bad"] and "doesn't carry us-ky" in absent["text"] and "in openHop" in absent["text"]
     assert denied["bad"] and "set to deny" in denied["text"]
 

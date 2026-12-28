@@ -941,7 +941,7 @@
         </select>
         <p class="hint" id="h-p-max-hops" hidden>How far away the light can be seen: anyone who can see it can knock, and Porchlight answers people within that
         many hops. Dim: seen from the doorstep (only people heard directly). Soft: from the front yard. Bright: down the
-        street. Brighter: around the block. Brightest: across the neighbourhood. How far a hop reaches differs from mesh to
+        street. Brighter: around the block. Brightest: across the neighborhood. How far a hop reaches differs from mesh to
         mesh. Porchlight listens at any distance; this only limits who it answers. It is limited to 30 posts an hour and
         is meant for discovery and sharing.</p>
       </div>
@@ -957,7 +957,7 @@
         <input id="p-announce" type="checkbox" class="toggle">
         <p class="hint" id="h-p-announce" hidden>Off by default. When on, a channel heard for the first time, or again after a quiet week, is announced, like
         "#tornadowatch (heard for the first time near Springfield, IL)". People hear about channels that suddenly become
-        active, and neighbouring porches learn the name from the post.</p>
+        active, and neighboring porches learn the name from the post.</p>
       </div>
       <div class="setting">
         <span class="name"><label for="p-ann-hour">Announcement pace</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-ann-hour" aria-label="About announcement pace">i</button></span>
@@ -1829,7 +1829,7 @@ function buildList() {
   find.onblur = () => setTimeout(() => { if (!find.value && !found.contains(document.activeElement)) fw.hidden = true; }, 150);
   const doing = el("div"); doing.id = "doing"; doing.hidden = true;
   wrap.append(doing);
-  const head = el("div", "head"), h = el("h2", "", "The neighbourhood"); h.id = "listTitle";
+  const head = el("div", "head"), h = el("h2", "", "The neighborhood"); h.id = "listTitle";
   const hood = el("div"); hood.id = "hood";
   const seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Order");
   for (const [k, t] of [["latest", "Last heard"], ["busiest", "Busiest"], ["newest", "Newest"]]) { const b = el("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", String(S.sort === k));
@@ -2224,7 +2224,7 @@ const SHEETS = {
     const sh = { title: "Region scopes", icon: "tag", note: "", bad: false, nb: null, nbAt: 0 };
     const norm = n => String(n || "").replace(/^#/, "").toLowerCase();
     sh.update = () => {
-      // what this repeater's direct neighbours carry: openHop asks them itself and keeps the answers
+      // what this repeater's direct neighbors carry: openHop asks them itself and keeps the answers
       if (OWNER && OWNER.signedIn && Date.now() - sh.nbAt > 300000) { sh.nbAt = Date.now();
         PL.api("/api/neighbor_scopes").then(d => { sh.nb = d && typeof d === "object" ? d : {}; sh.update(); }).catch(() => { sh.nb = sh.nb || {}; }); }
       const R = runtime().regions || {}, p = (OWNER && OWNER.porch) || {}, f = (OWNER && OWNER.fields) || {}, added = ((OWNER && OWNER.cfg) || {}).regions_added || [];
@@ -2241,15 +2241,15 @@ const SHEETS = {
           (R.new_heard || []).length ? el("div", "hint", `First heard lately: ${(R.new_heard || []).slice(0, 8).map(x => `${x.name} (${agoText(x.first)})`).join(", ")}.`) : null);
         const learned = R.learned || [];
         group("Names learned, not carried here", learned.length ? chips(learned.slice(0, 40), x => `${x.name}${x.matched ? " · matched " + x.matched : ""}`) : el("div", "hint", "None yet. People suggest a region by sending “porchlight region <name>” in #porchlight; every porch that hears it remembers the name."),
-          el("div", "hint", "Suggested by people in #porchlight, carried by a neighbour, or added below. A suggestion never changes what this repeater relays: the name is kept, and “matched” means tagged messages heard here fit it. To relay one of these regions, add it in openHop."));
-        // neighbours' regions, from openHop
+          el("div", "hint", "Suggested by people in #porchlight, carried by a neighbor, or added below. A suggestion never changes what this repeater relays: the name is kept, and “matched” means tagged messages heard here fit it. To relay one of these regions, add it in openHop."));
+        // neighbors' regions, from openHop
         const nb = sh.nb ? Object.entries(sh.nb).filter(([, v]) => v && typeof v === "object" && v.responded_at && v.scopes != null) : null, tally = new Map();
         for (const [, v] of nb || []) for (const n of String(v.scopes).split(",").map(x => x.trim()).filter(x => x && x !== "*")) tally.set(n, (tally.get(n) || 0) + 1);
         const extra = [...tally].filter(([n]) => !carried.has(norm(n))).sort((a, b) => b[1] - a[1]);
-        group("What your neighbours carry", !nb ? el("div", "hint", "Asking openHop…") : !nb.length ? el("div", "hint", "openHop hasn't heard from its direct neighbours about their regions yet (or this openHop doesn't ask).")
-          : el("div", "hint", !tally.size ? `${plural(nb.length, "neighbour")} answered openHop, and none of them carry a named region: they pass on unscoped messages only.`
-            : `${plural(nb.length, "neighbour")} answered openHop, with ${plural(tally.size, "region")} between them; ${extra.length ? `${extra.length} of those this repeater doesn't carry:` : "this repeater carries all of them."}`),
-          extra.length ? chips(extra.slice(0, 40), ([n, c]) => `${n} · ${plural(c, "neighbour")}`) : null);
+        group("What your neighbors carry", !nb ? el("div", "hint", "Asking openHop…") : !nb.length ? el("div", "hint", "openHop hasn't heard from its direct neighbors about their regions yet (or this openHop doesn't ask).")
+          : el("div", "hint", !tally.size ? `${plural(nb.length, "neighbor")} answered openHop, and none of them carry a named region: they pass on unscoped messages only.`
+            : `${plural(nb.length, "neighbor")} answered openHop, with ${plural(tally.size, "region")} between them; ${extra.length ? `${extra.length} of those this repeater doesn't carry:` : "this repeater carries all of them."}`),
+          extra.length ? chips(extra.slice(0, 40), ([n, c]) => `${n} · ${plural(c, "neighbor")}`) : null);
         const i = el("input", "field"); i.placeholder = "in, us-in, mytown"; i.setAttribute("aria-label", "Region names to add"); i.spellcheck = false;
         const go = async () => { const names = i.value.split(/[\s,]+/).filter(Boolean), val = i.value.trim(); if (!names.length) return;
           if (sh.sure !== val) { sh.sure = val; sh.bad = false; sh.note = `Add ${names.join(", ")}? A region name can't be taken back. Press Add again to confirm.`; sh.keep = val; sh.update(); return; }
@@ -2318,7 +2318,7 @@ const SHEETS = {
         check("Echoes (the same message heard again)", show.dups, v => { show.dups = v; localStorage.setItem("pl-show", JSON.stringify(show)); }));
       group("Live messages", ...types, check("Pause", paused, v => { paused = v; if (!v) missed = 0; status(); }, "Messages keep being counted while paused."));
       const glow = [radios("by", [["origin", "Where posts start"], ["route", "Everywhere they travel"]], S.by, v => { S.by = v; reachCache.clear(); syncLayers(); loadActivity(); saveUrl(); sh.update(); }),
-        el("div", "hint", S.by === "origin" ? "Each post counts once, at the first repeater that carried it: the sender's neighbourhood." : "Each post counts at every repeater it passed. Repeaters near here carry nearly everything, so they always look busy."),
+        el("div", "hint", S.by === "origin" ? "Each post counts once, at the first repeater that carried it: the sender's neighborhood." : "Each post counts at every repeater it passed. Repeaters near here carry nearly everything, so they always look busy."),
         check("Show rough locations too", S.guesses, v => { S.guesses = v; drawHeat(); saveUrl(); }, "Places that are a best guess, drawn fainter.")];
       if (S.by === "route") glow.push(check("Leave out the last hop into this repeater", S.skip, v => { S.skip = v; loadActivity(); saveUrl(); }));
       group("The glow", ...glow);
@@ -3003,9 +3003,9 @@ function scopeReach(name) {
   if (OH.keys && !key) { out.bad = true; parts.push(`This repeater doesn't carry ${n}, so it wouldn't relay that region's messages itself. Pick a region it carries, or add ${n} in openHop first.`); }
   else if (key && !key.allow) { out.bad = true; parts.push(`This repeater has ${n} set to deny in openHop, so it doesn't relay that region.`); }
   if (OH.nb && OH.nb.length) { const c = OH.nb.filter(list => list.includes(low)).length;
-    if (!c) { out.bad = true; parts.push(`None of the ${plural(OH.nb.length, "neighbour")} that answered openHop carry ${n}: its posts would stop at this repeater.`); }
-    else parts.push(`${c} of ${plural(OH.nb.length, "neighbour")} that answered openHop carry ${n}.`); }
-  else if (OH.nb) parts.push("openHop hasn't heard which regions the neighbours carry yet, so it can't be told how far these posts would go.");
+    if (!c) { out.bad = true; parts.push(`None of the ${plural(OH.nb.length, "neighbor")} that answered openHop carry ${n}: its posts would stop at this repeater.`); }
+    else parts.push(`${c} of ${plural(OH.nb.length, "neighbor")} that answered openHop carry ${n}.`); }
+  else if (OH.nb) parts.push("openHop hasn't heard which regions the neighbors carry yet, so it can't be told how far these posts would go.");
   parts.push(heard ? `${plural(heard.count, "message")} tagged ${n} heard here lately.` : `No messages tagged ${n} heard here lately.`);
   parts.push(`A scope never changes what the porch hears. It limits where its own posts travel: only repeaters carrying ${n} pass them on, so someone knocking from outside ${n} may not get the answer.`);
   out.text = parts.join(" "); return out;
