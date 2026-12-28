@@ -236,15 +236,15 @@ def test_porches_heard_on_air_are_read_from_what_they_post():
     ps = mm({"chans": [], "posts": []}, "MM.porches({ msgs, now, here: { area: 'Fishy, IN', lit: false } })", msgs)["porches"]
     assert ps[0]["here"] and ps[0]["area"] == "Fishy, IN" and not ps[0]["lit"] and ps[0]["place"]["name"] == "home"
     assert sorted(p["area"] for p in ps[1:]) == sorted(a for _, a in AREAS)
-    assert all(p["place"]["name"] == "Downtown" and p["posts"] == 1 and p["hops"] == 1 for p in ps[1:])
+    assert all(p["place"] is None and p["through"] == "Downtown" and p["posts"] == 1 and p["hops"] == 1 for p in ps[1:])
 
 
 @needs_node
-def test_one_porch_heard_many_times_is_one_light_at_its_usual_repeater():
+def test_one_porch_heard_many_times_is_one_line_with_its_usual_repeater():
     msgs = [{"t": NOW - i * 60, "sender": "Porchlight", "text": "#x (heard for the first time near Springfield, IL)",
              "path": ["BB"] if i else ["AA"]} for i in range(4)]
     p, = mm({"chans": [], "posts": []}, "MM.porches({ msgs, now })", msgs)["porches"]
-    assert p["posts"] == 4 and p["place"]["name"] == "Northside" and p["last"] == pytest.approx(NOW, abs=5)
+    assert p["posts"] == 4 and p["through"] == "Northside" and p["place"] is None and p["last"] == pytest.approx(NOW, abs=5)
 
 
 @needs_node
@@ -268,6 +268,7 @@ def test_a_knock_its_answer_and_what_another_porch_teaches_are_told_apart():
     page = PAGE.read_text()
     a, b = page.index("const asksPorch = "), page.index("// what happened lately")
     src = (page[page.index("// <map-math>"):page.index("// </map-math>")] + page[a:b] + """
+      const areaIn = MM.areaOf;   // the page's own reads the other posts too (test_0154)
       const say = m => [talkKind(m), namesIn(m.text)];
       console.log(JSON.stringify([say({ sender: "Ann", text: "porchlight", path: ["AA"] }), say({ sender: "Ann", text: "#mytown", path: [] }),
         say({ sender: "Porchlight", text: "1/3 Busiest: #wx 4", path: null }),

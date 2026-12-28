@@ -79,7 +79,8 @@ One screen, opened from openHop's Plugins page: a map of what the repeater hears
 
 - **The porch light** is a switch at the top, with its state in words. Lit, the repeater is a house with its lamp on.
 - **`#porchlight` comes first**, because it is the one channel the porch speaks in: whether it is answering, the last
-  things said there, today's asks and answers, and what other porches have taught this one.
+  things said there, today's asks and answers, what other porches have taught this one, and which
+  porches were heard. Those aren't on the map: a porch's posts say which area it serves, not where it is.
 - **A knock slides out beside the panel** as it happens: who asked, the way it came in, the signal, then each part of
   the porch's answer as it is sent, or why it stayed quiet. The knock is drawn on the map along the way it came.
 - **The neighbourhood** is every channel the repeater hears: its kind, today's count, the last day by the hour, its

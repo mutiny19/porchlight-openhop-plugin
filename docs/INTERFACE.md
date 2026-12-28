@@ -10,7 +10,7 @@ change of direction. What Porchlight does on the mesh is in the [README](../READ
 **One view: the map.** It is three things at once:
 
 1. **A view of what the porch is doing and what it hears**: channel traffic, who it answered, what it stayed quiet
-   for, other porches' lights.
+   for, which other porches were heard.
 2. **The control and decision point**: every setting lives where its effect is seen.
 3. **A loop**: a decision changes the view straight away (the answer it would give, the repeaters in reach, the
    counts), so the owner sees what a setting does before trusting it.
@@ -28,9 +28,9 @@ owner first; anything for people without the owner's sign-in is an optional extr
 
 | Decision | Why |
 |---|---|
-| Amber means a lit porch (this one, or another porch's light). Talk is a pale glow. | One meaning per colour; with many porches the two must not blur. |
+| Amber means this porch, lit. Talk is a pale glow. | One meaning per colour. |
 | The glow shows where posts **start**, not every repeater that relayed them | Counted along routes, the hub beside this repeater carried 534 of a week's 592 posts and always looked busiest. |
-| This repeater is the only house. Unlit, it has no lamp and no glow. Other porches are lights, not icons. | A dark porch isn't a porch on the map; hundreds of porches must stay calm. |
+| This repeater is the only house. Unlit, it has no lamp and no glow. Other porches are listed in the panel, never drawn. | A dark porch isn't a porch on the map. Another porch's posts name its area, not its place: a mark at the repeater that passed them on said "a porch is here" where there was none. |
 | A porch is known only by the area it names and the repeater its posts come in through | Every install is called "Porchlight"; there is no other identity on air. |
 | Channel colours: the four busiest get sky, green, pink, violet from their name; the rest are chalk | Cool colours only (warm is for porches); the same colour on every device; colour is never the only cue. |
 | No message text and no names of people outside the owner's signed-in view | Counts only; senders are "senders" (many are apps), bucketed. |
@@ -157,7 +157,8 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
 ## Decisions taken along the way
 
 - **No map without sign-in.** The page is for the owner, signed in to openHop. Nothing is served on another port.
-- **Porches shown are porches heard on air.** There is no list of porches fetched from anywhere.
+- **Porches shown are porches heard on air.** There is no list of porches fetched from anywhere. They are listed by the
+  area they name, for 7 days, and never placed on the map: nothing on air says where they are (0.15.4).
 - **The map's background can be switched off** (Settings, Look and sound), so the page asks nothing of any outside
   server. It is on by default, as on openHop's own maps.
 - **Lit, there is no "Light the porch" button** in the porch's sheet; Save leads. Turn off is always there.
@@ -169,4 +170,3 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
 - **Size of the plugin's data.** Bounded: the index lists at most 100 posts per channel plus a count per channel per
   hour (about 50 KB on the repeater it was developed on). `runtime.json` is read by the page every 5 seconds while
   its tab is visible.
-- **Many porches.** Other porches are still drawn one by one, not as lights that stay calm in a crowd.

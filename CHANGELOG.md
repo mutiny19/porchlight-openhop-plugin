@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.15.4
+
+The map showed other porches where there are none. Only the page changed: what a porch hears, answers and sends is the
+same as in 0.15.3.
+
+- **Other porches are no longer drawn on the map.** A porch's post names the area it serves, not where it is. The map
+  put a porch at the first repeater that passed its post on, so repeaters with no porch showed one, and when that
+  repeater's short id fitted several, it could be any of them. Porches heard are now listed in the panel: the area
+  they name, when they were last heard, how many hops away, and which repeater passed them on first, when that is certain.
+- **A cut-off area name is the same porch.** A long name can end where its post ends, and each length of it counted as
+  another porch.
+- **A porch not heard for 7 days leaves the list** (it was 30), so an area name its owner has changed goes sooner.
+- **"Another porch heard" is said only for a post from the last few minutes,** not for old ones each time the page opens.
+- **The Porches button is gone from the map,** as it has nothing left to show or hide. This repeater's own porch
+  still shows as the house with its lamp on.
+- **Lists in Settings can be read in dark mode.** An open dropdown list had light text on a light background.
+
 ## 0.15.3
 
 Two porches in the same town were answering the same knock at the same moment, one of them wrongly.
