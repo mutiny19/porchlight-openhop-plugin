@@ -313,20 +313,21 @@ class Porch:
         self._rv = (v, read_at, asked)
         return v
 
-    def scope_problem(self, now: bool = False) -> str | None:
+    def scope_problem(self, now: bool = False, region=None) -> str | None:
         """Why the owner's Region scope can't be honoured right now (scope_problem()), or None. openHop is only asked
-        for its version when a region is set. now: ask the Repeater this moment (a post is about to be sent)."""
-        name = self.cfg.get("region_scope")
+        for its version when a region is set. now: ask the Repeater this moment (a post is about to be sent).
+        region: the region_scope value to check, when the caller has already read it from the settings."""
+        name = self.cfg.get("region_scope") if region is None else region
         if not str(name or "").strip():
             return None
         if not SCOPE_RE.match(scope_name(name)) or scope_name(name).startswith("$"):
             return scope_problem(name, None)  # not a region at all: no need to ask openHop anything
         return scope_problem(name, self.repeater_version(0.0) if now else self.repeater_version())
 
-    def _scope_blocks(self, text: str) -> bool:
+    def _scope_blocks(self, text: str, region=None) -> bool:
         """True (and the reason logged once and kept for the page) when the Region scope setting stops all sending.
         Every post asks the Repeater its version at this moment: what was read earlier never lets a scoped post out."""
-        problem = self.scope_problem(now=True)
+        problem = self.scope_problem(now=True, region=region)
         if problem and self.s.get("scope_problem") != problem:
             log.warning("porch: not sending, %s", problem)
         if problem != self.s.get("scope_problem"):
@@ -564,10 +565,17 @@ class Porch:
                 if not self.lit or self.dark_gen != gen:  # turned off during the quiet wait or the slot read
                     log.info("porch: turned off before sending, dropping %r", text[:40])
                     return False
-                if self._scope_blocks(text):  # the setting changed during the quiet wait
+                # The settings can be read again while the check below waits for openHop's answer. The region is read
+                # once, so the one checked is the one the post is sent with (catalogue review of 0.14.4: an invalid
+                # region that arrived during that wait had no key, and the post went out unscoped).
+                region = str(self.cfg.get("region_scope") or "").strip()
+                if self._scope_blocks(text, region):  # the setting changed during the quiet wait
                     return False
                 api = self.api
-                scope = scope_key(self.cfg.get("region_scope"))
+                if str(self.cfg.get("region_scope") or "").strip() != region:
+                    log.info("porch: Region scope changed before sending, dropping %r", text[:40])
+                    return False
+                scope = scope_key(region)
                 if scope and self._rv[2] != endpoint(api):
                     # a scoped post goes only to the Repeater whose version was just checked, never to one that
                     # took its place in between

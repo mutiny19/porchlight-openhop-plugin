@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.14.5
+
+One more way a post could go out unscoped without warning, found in the openHop catalogue review of 0.14.4. Nothing
+else changes.
+
+- **The region that was checked is the region a post is sent with.** Porchlight asks the Repeater its version right
+  before a scoped post. If the settings changed while that answer was on its way, the region before was the one
+  checked and the region after was the one used; an invalid one has no key, so the post went out unscoped. The region
+  is now read once for the check and the post. If it changed in between, to anything, that post isn't sent, and the
+  next one uses the new setting.
+
+**Updating from 0.13.0 with a Region scope set?** If openHop Repeater is older than 1.1.5, or the region isn't a valid
+name, 0.13.0 has been posting without the region. From 0.14.2 on, Porchlight sends nothing until that is put right, and
+the porch page says why: update openHop, correct the region, or clear the field to post to every repeater.
+
 ## 0.14.4
 
 Two more ways a post could go out unscoped without warning, found in the openHop catalogue review of 0.14.3. Nothing
