@@ -32,6 +32,11 @@ and sends is the same as in 0.15.5.
   added. It also says that a CoreScope can't be added on a porch (porches never contact one; a daily job reads them
   for every porch together) and where to suggest one that is missing.
 - **Region scopes starts with this porch's own setting;** the explanation of what a region scope is opens on request.
+- **Posts on Public are named on the map.** A passing post is named from the one-byte code it carries, and Public had
+  no entry, so its posts showed as an unknown channel, live and in replay.
+- **A code shared by two channels** goes to the one with nearly all of the last week's posts (9 in 10, and at least
+  5). Otherwise the map says both, "#news or #weather". The channel list was always exact: it reads each post with
+  its key.
 - **A post on a channel the map can't name** is labelled as the list names it, "Unknown channel 9E", instead of
   "a channel".
 - **Replay shows the day and time** of what it is playing, and plays the day in order from its start (it began at a

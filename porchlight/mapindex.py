@@ -19,7 +19,7 @@ import os
 import threading
 import time
 
-from .core import decrypt, hashtag_secret
+from .core import PUBLIC_SECRET, decrypt, hashtag_secret
 
 log = logging.getLogger("porchlight")
 
@@ -39,7 +39,7 @@ def path_of(rec: dict) -> list[str]:
 class Index:
     def __init__(self, data_dir):
         self.dir = str(data_dir)
-        self.porch = {"mtime": None, "msgs": [], "bots": {"porchlight"}, "kept": {}, "hashes": {}, "ph": [], "first": {}}
+        self.porch = {"mtime": None, "msgs": [], "bots": {"porchlight"}, "kept": {}, "hashes": {}, "likely": {}, "ph": [], "first": {}}
         # packet hash -> (t, channel, sender, path): never the text
         self.posts = {"by_hash": {}, "cursor": None, "sig": None, "at": 0.0, "oldest": None}
         self.lock = threading.Lock()
@@ -77,7 +77,14 @@ class Index:
             pass
         ch = s.get("channels") or {}
         items = [c for c in (ch.values() if isinstance(ch, dict) else ch) if c.get("kind") in ("hashtag", "discovered")]
-        msgs, kept, hashes, ph, first = [], {}, {}, [], {}
+        msgs, kept, hashes, ph, first, recent, week = [], {}, {}, [], {}, {}, time.time() - 7 * 86400
+        # The Public channel is read too, and its packets pass this repeater like any other: give its code its name, so
+        # the map does not call a post on Public an unknown channel. Its posts are still not in the index.
+        for c in (ch.values() if isinstance(ch, dict) else ch):
+            if c.get("kind") == "public":
+                pub = hashlib.sha256(bytes.fromhex(PUBLIC_SECRET)).hexdigest()[:2].upper()
+                hashes.setdefault(pub, set()).add(c.get("name") or "Public")
+                recent[c.get("name") or "Public"] = sum(1 for m in c.get("msgs") or [] if (m.get("t") or 0) >= week)
         for c in items:
             name = c.get("name") or c.get("key")
             if c.get("first"):
@@ -95,8 +102,18 @@ class Index:
             if str(name or "").startswith("#"):   # the hash byte its packets carry, so packets get names
                 h = hashlib.sha256(hashlib.sha256(str(name).encode()).digest()[:16]).hexdigest()[:2].upper()
                 hashes.setdefault(h, set()).add(name)
+                recent[name] = sum(1 for t in ts if t >= week)
+        # A code is one byte, so two channels can share it. Where one of them has nearly all the posts of the last week
+        # (9 in 10, and at least 5), a passing packet with that code is most likely that one: the map names it so.
+        likely = {}
+        for h, v in hashes.items():
+            if len(v) > 1:
+                n = sorted(((recent.get(x, 0), x) for x in v), reverse=True)
+                total = sum(k for k, _ in n)
+                if total >= 5 and n[0][0] * 10 >= total * 9:
+                    likely[h] = n[0][1]
         self.porch = {"mtime": mtime, "msgs": msgs, "bots": bots | {"porchlight"}, "kept": kept, "ph": ph, "first": first,
-                      "hashes": {h: sorted(v) for h, v in hashes.items()}}
+                      "hashes": {h: sorted(v) for h, v in hashes.items()}, "likely": likely}
         return True
 
     # ---- channel posts from openHop's packet log, through its API -----------------------------------------------
@@ -207,7 +224,7 @@ class Index:
                       "kept": {name: [rs[-self.cap:][0][0], name in trimmed] for name, rs in per.items() if rs},
                       "log_from": None if trimmed else (self.posts["oldest"] if self.posts["by_hash"] else None),
                       "hours": {"start": start, "by": {n: sorted(h.items()) for n, h in by_hour.items()}},
-                      "first": first, "hashes": self.porch["hashes"],
+                      "first": first, "hashes": self.porch["hashes"], "likely": self.porch.get("likely", {}),
                       # each hashtag channel's secret, which anyone can work out from its name: for the "join this
                       # channel" link and QR code (meshcore://channel/add, the MeshCore app's format)
                       "secrets": {n: hashtag_secret(n).hex() for n in names if str(n).startswith("#")}}

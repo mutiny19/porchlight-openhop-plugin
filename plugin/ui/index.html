@@ -1579,7 +1579,9 @@ const MM = (() => {
 // openHop for those. The plugin adds only what openHop can't know: which channel and sender each post belongs to.
 const CONTACT_TYPES = ["Repeater", "Room Server", "Chat Node", "Sensor"];
 const runtime = () => PL.data() || {};
-const hashesNow = () => (runtime().map || {}).hashes || {};
+// Channel codes to names. A code shared by two channels goes to the one the index says is far busier, when there is one.
+const hashesNow = () => { const m = runtime().map || {}, H = m.hashes || {}, L = m.likely || {}; if (!Object.keys(L).length) return H;
+  const out = { ...H }; for (const [k, n] of Object.entries(L)) out[k] = [n]; return out; };
 async function fetchNodes() {
   const st = await PL.api("/api/stats"), cfg = st.config || {}, rep = cfg.repeater || {};
   const pk = (String(st.public_key || "") || String(st.local_hash || "").replace(/^0x/i, "")).toUpperCase();
