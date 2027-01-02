@@ -404,6 +404,19 @@
   #doing .wait { display:flex; align-items:center; gap:8px; padding:6px 10px; border:0; border-radius:var(--r-md); background:color-mix(in srgb, var(--lamp) 12%, transparent); color:var(--ink); font-size:12.5px; text-align:left; }
   #doing .wait i { width:8px; height:8px; border-radius:50%; background:var(--lamp); animation:waitPulse 1.2s ease-in-out infinite; flex:none; }
   body.calm #doing .wait i { animation:none; }
+  /* ---- settings that say what they do: a plain line under each, the long explanation behind "More", headings ---- */
+  .settings h3.sec { margin:14px 0 0; padding-top:12px; border-top:1px solid var(--rule); font-size:14px; letter-spacing:0; text-transform:none; color:var(--ink); }
+  .settings h3.sec:first-child { margin-top:0; padding-top:0; border-top:0; }
+  .setting .what, .group > .what { grid-column:1 / -1; margin:0; font-size:12px; line-height:1.35; color:var(--mute); }
+  .setting .what .info { width:auto; height:auto; margin-left:4px; padding:0 2px; border-radius:4px; background:none; color:var(--link, var(--ember)); font-size:12px; font-weight:600; text-decoration:underline; }
+  .setting .what .info[aria-expanded=true] { background:none; color:var(--link, var(--ember)); }
+  .setting[hidden] { display:none; }
+  details.fold { margin:0; } details.fold > summary { cursor:pointer; padding:8px 0; font-weight:600; font-size:13px; color:var(--ink); list-style:none; display:flex; align-items:center; gap:6px; }
+  details.fold > summary::-webkit-details-marker { display:none; }
+  details.fold > summary::before { content:"+"; display:inline-grid; place-items:center; width:18px; height:18px; border-radius:50%; background:var(--fill); color:var(--mute); font-weight:700; font-size:13px; flex:none; }
+  details.fold[open] > summary::before { content:"\2212"; }
+  .stick { position:sticky; bottom:0; z-index:2; margin:0 -16px; padding:8px 16px 10px; background:var(--paper); box-shadow:0 -1px 0 var(--rule); display:flex; flex-direction:column; gap:6px; }
+  .stick .porch-note:empty { display:none; } .stick .porch-note { margin:0; }
   /* ---- short phones (an iPhone in Safari shows about 660 px): nothing fixed between the header and the list but the
      switch; the timeline is the switch's third part; everything a little lower ---- */
   @media (max-width:760px) {
@@ -937,7 +950,11 @@
 </script>
 
 <template id="porchTpl">
-<!-- The porch: the released Porchlight page's own words and settings (reviewed with the catalogue), unchanged. -->
+<!-- The porch. Every setting and its full explanation are the ones reviewed with the catalogue; since 0.15.6 each also
+     has one plain line in view, the long explanation opens from "More", and the settings sit under four headings. -->
+    <p class="porch-state" id="porch-state"></p>
+    <ul class="steps" id="porch-steps"></ul>
+    <details class="fold"><summary>How people use the porch</summary>
     <div>
             <p class="hint">When the porch is lit, this repeater helps people find channels. It speaks only in
         #porchlight, as "Porchlight", through its own companion here, and at most 30 times an hour. What people can do
@@ -951,33 +968,61 @@
       </ul>
       <p class="hint">Without a knock it says nothing, unless you turn on announcements below.</p>
     </div>
-    <p class="porch-state" id="porch-state"></p>
-    <ul class="steps" id="porch-steps"></ul>
+    </details>
     <div class="settings">
+      <h3 class="sec">What it says</h3>
       <div class="setting">
-        <span class="name"><label for="p-area">Area name</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-area" aria-label="About area name">i</button></span>
+        <span class="name"><label for="p-area">Area name</label></span>
         <input id="p-area" spellcheck="false" maxlength="26" placeholder="Looked up">
+        <p class="what">The place named in every answer. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-area" aria-label="More about area name">More</button></p>
         <p class="hint" id="h-p-area" hidden>Said in every answer, like "Welcome! Active near Springfield, IL". Just the place, up to 26 characters: a longer name leaves no room for the channels. Leave empty to use the name looked up from the repeater's location.</p>
         <p class="scope-note" id="p-area-note" role="status"></p>
       </div>
       <div class="setting">
-        <span class="name"><label for="p-top-count">Busiest channels listed</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-top-count" aria-label="About busiest channels listed">i</button></span>
+        <span class="name"><label for="p-top-count">Busiest channels listed</label></span>
         <input id="p-top-count" type="number" min="3" max="10" step="1" inputmode="numeric">
+        <p class="what">How many channels an answer names. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-top-count" aria-label="More about busiest channels listed">More</button></p>
         <p class="hint" id="h-p-top-count" hidden>3 to 10. Bot channels like #wardriving are added after these.</p>
       </div>
       <div class="setting">
-        <span class="name"><label for="p-top-hours">Counted over</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-top-hours" aria-label="About counted over">i</button></span>
+        <span class="name"><label for="p-top-hours">Counted over</label></span>
         <select id="p-top-hours">
           <option value="24">The last day</option><option value="48">2 days</option>
           <option value="72">3 days</option><option value="168">A week</option>
         </select>
+        <p class="what">How far back posts are counted to find the busiest. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-top-hours" aria-label="More about counted over">More</button></p>
         <p class="hint" id="h-p-top-hours" hidden>Busiest = most posts from people in this window. Posts by porches and by the bot names listed below don't count. A channel where bots Porchlight spots (Bot traffic) make half or more of the posts is listed as "#name (bots)" after the busiest channels.</p>
       </div>
       <div class="setting">
-        <span class="name"><label for="p-bot-traffic">Bot traffic</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-bot-traffic" aria-label="About bot traffic">i</button></span>
+        <span class="name"><label for="p-max-parts">Posts per answer</label></span>
+        <select id="p-max-parts">
+          <option value="1">1</option><option value="2">2</option><option value="3">3 (default)</option><option value="4">4 (most)</option>
+        </select>
+        <p class="what">The most posts one answer may take. A longer list is cut short, least busy channels first.</p>
+      </div>
+      <h3 class="sec">Who it answers</h3>
+      <div class="setting">
+        <span class="name"><label for="p-max-hops">Porch light brightness</label></span>
+        <select id="p-max-hops">
+          <option value="0">Dim: 0 hops</option>
+          <option value="2">Soft: 2 hops</option>
+          <option value="4">Bright: 4 hops (default)</option>
+          <option value="6">Brighter: 6 hops</option>
+          <option value="8">Brightest: 8 hops (most)</option>
+        </select>
+        <p class="what">How far away a knock can come from and still get an answer. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-max-hops" aria-label="More about porch light brightness">More</button></p>
+        <p class="hint" id="h-p-max-hops" hidden>How far away the light can be seen: anyone who can see it can knock, and Porchlight answers people within that
+        many hops. Dim: seen from the doorstep (only people heard directly). Soft: from the front yard. Bright: down the
+        street. Brighter: around the block. Brightest: across the neighborhood. How far a hop reaches differs from mesh to
+        mesh. Porchlight listens at any distance; this only limits who it answers. It is limited to 30 posts an hour and
+        is meant for discovery and sharing.</p>
+      </div>
+      <div class="setting">
+        <span class="name"><label for="p-bot-traffic">Bot traffic</label></span>
         <select id="p-bot-traffic">
           <option value="exclude">Attempt to exclude bot traffic</option><option value="include">Include bot traffic</option>
         </select>
+        <p class="what">Whether Porchlight tries to spot bots and leave them out. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-bot-traffic" aria-label="More about bot traffic">More</button></p>
         <p class="hint" id="h-p-bot-traffic" hidden><b>Attempt to exclude</b> (default): Porchlight tries to spot bots by
         themselves: names that say bot ("Weather Bot", "MeshBot", 🤖) and senders whose posts are mostly automatic replies,
         signal reports or hop lists. Spotted bots never get an answer, and a channel where they make half or more of the
@@ -991,53 +1036,37 @@
         <p class="hint" id="p-bots-spotted"></p>
       </div>
       <div class="setting">
-        <span class="name"><label for="p-bots">Bot names</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-bots" aria-label="About bot names">i</button></span>
+        <span class="name"><label for="p-bots">Bot names</label></span>
         <input id="p-bots" spellcheck="false" autocomplete="off" placeholder="None">
+        <p class="what">Senders to leave out by name, separated by commas. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-bots" aria-label="More about bot names">More</button></p>
         <p class="hint" id="h-p-bots" hidden>Senders whose posts don't count toward the busiest list, and who never get an answer.
         Exact names as they appear on the mesh, separated by commas, like <code>Weather Bot, WX Station 3</code>. Use it for
         bots that Bot traffic doesn't spot, or for every bot when it's set to Include. Porches are always left out.</p>
       </div>
+      <h3 class="sec">Announcements</h3>
       <div class="setting">
-        <span class="name"><label for="p-max-hops">Porch light brightness</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-max-hops" aria-label="About porch light brightness">i</button></span>
-        <select id="p-max-hops">
-          <option value="0">Dim: 0 hops</option>
-          <option value="2">Soft: 2 hops</option>
-          <option value="4">Bright: 4 hops (default)</option>
-          <option value="6">Brighter: 6 hops</option>
-          <option value="8">Brightest: 8 hops (most)</option>
-        </select>
-        <p class="hint" id="h-p-max-hops" hidden>How far away the light can be seen: anyone who can see it can knock, and Porchlight answers people within that
-        many hops. Dim: seen from the doorstep (only people heard directly). Soft: from the front yard. Bright: down the
-        street. Brighter: around the block. Brightest: across the neighborhood. How far a hop reaches differs from mesh to
-        mesh. Porchlight listens at any distance; this only limits who it answers. It is limited to 30 posts an hour and
-        is meant for discovery and sharing.</p>
-      </div>
-      <div class="setting">
-        <span class="name"><label for="p-max-parts">Posts per answer</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-max-parts" aria-label="About posts per answer">i</button></span>
-        <select id="p-max-parts">
-          <option value="1">1</option><option value="2">2</option><option value="3">3 (default)</option><option value="4">4 (most)</option>
-        </select>
-        <p class="hint" id="h-p-max-parts" hidden>The most posts one answer may take. A longer list is cut short, least busy channels first.</p>
-      </div>
-      <div class="setting">
-        <span class="name"><label for="p-announce">Announce new channels</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-announce" aria-label="About announce new channels">i</button></span>
+        <span class="name"><label for="p-announce">Announce new channels</label></span>
         <input id="p-announce" type="checkbox" class="toggle">
+        <p class="what">Off by default. On: it posts when a channel is heard for the first time. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-announce" aria-label="More about announce new channels">More</button></p>
         <p class="hint" id="h-p-announce" hidden>Off by default. When on, a channel heard for the first time, or again after a quiet week, is announced, like
         "#tornadowatch (heard for the first time near Springfield, IL)". People hear about channels that suddenly become
         active, and neighboring porches learn the name from the post.</p>
       </div>
-      <div class="setting">
-        <span class="name"><label for="p-ann-hour">Announcement pace</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-ann-hour" aria-label="About announcement pace">i</button></span>
+      <div class="setting" id="pace-row">
+        <span class="name"><label for="p-ann-hour">Announcement pace</label></span>
         <span class="pair">
           <select id="p-ann-hour"><option value="1">1/hour</option><option value="2">2/hour</option><option value="3">3/hour</option><option value="4">4/hour</option></select>
           <select id="p-ann-day" aria-label="Announcements a day"><option value="1">1/day</option><option value="2">2/day</option><option value="3">3/day</option><option value="4">4/day</option><option value="6">6/day</option><option value="8">8/day</option><option value="12">12/day</option></select>
         </span>
+        <p class="what">The most announcements in an hour and in a day. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-ann-hour" aria-label="More about announcement pace">More</button></p>
         <p class="hint" id="h-p-ann-hour" hidden>2 an hour and 6 a day by default, used only when announcements are on. All posts together stay under 30 an hour.</p>
       </div>
+      <h3 class="sec">Where its posts go</h3>
       <div class="setting">
-        <span class="name"><label for="p-scope">Region scope</label><button type="button" class="info" aria-expanded="false" aria-controls="h-p-scope" aria-label="About region scope">i</button></span>
+        <span class="name"><label for="p-scope">Region scope</label></span>
         <input id="p-scope" spellcheck="false" autocomplete="off" placeholder="None">
         <p class="scope-note" id="p-scope-note" role="status"></p>
+        <p class="what">Keeps its posts inside one region. None reaches everyone. <button type="button" class="info" aria-expanded="false" aria-controls="h-p-scope" aria-label="More about region scope">More</button></p>
         <p class="hint" id="h-p-scope" hidden>None by default, so every repeater relays Porchlight's posts. Choose a region only if
         your mesh uses region scopes: then only repeaters carrying that region relay them. The choices are the regions
         this repeater carries in openHop; to use another, add it in openHop first. <strong>Caution:</strong> a scope
@@ -2318,12 +2347,12 @@ const SHEETS = {
         PL.api("/api/neighbor_scopes").then(d => { sh.nb = d && typeof d === "object" ? d : {}; sh.update(); }).catch(() => { sh.nb = sh.nb || {}; }); }
       const R = runtime().regions || {}, p = (OWNER && OWNER.porch) || {}, f = (OWNER && OWNER.fields) || {}, added = ((OWNER && OWNER.cfg) || {}).regions_added || [];
       draw(sh, [R.updated, (R.top || []).map(x => x.count), R.unknown, (R.learned || []).length, R.carried, f.region_scope, added.length, sh.note, sh.nb && Object.keys(sh.nb).length], pad => {
-        pad.append(el("div", "sub", "A region scope is a tag a sender puts on a message so that only repeaters carrying that region pass it on. Every message heard here is read whatever its region. Which regions this repeater carries, and so relays, is set in openHop. Porchlight only listens: it learns region names, and can keep its own posts inside one."));
+        const whatIs = el("details", "fold"), ws = el("summary", "", "What is a region scope?"); whatIs.append(ws, el("div", "sub", "A region scope is a tag a sender puts on a message so that only repeaters carrying that region pass it on. Every message heard here is read whatever its region. Which regions this repeater carries, and so relays, is set in openHop. Porchlight only listens: it learns region names, and can keep its own posts inside one."));
         const carried = new Set((R.newest || []).map(x => norm(x.name)));
         const group = (title, ...kids) => { const g = el("div", "group"); g.append(el("h3", "", title), ...kids.filter(Boolean)); pad.append(g); return g; };
         const chips = (items, text) => { const c = el("div", "chips"); for (const x of items) c.append(el("span", "tagc", text(x))); return c; };
         const mine = el("div", "acts"); mine.append(el("span", "", f.region_scope ? `Its posts are kept inside ${f.region_scope}.` : "Its posts go to every repeater (no region scope set)."), btn("", "home", "Change in The porch", () => open({ kind: "home" }, { from: { kind: "regions" } })));
-        group("This porch", mine, p.scope_problem ? el("div", "saved bad", p.scope_problem) : null);
+        group("This porch", mine, p.scope_problem ? el("div", "saved bad", p.scope_problem) : null); pad.append(whatIs);
         const top = R.top || [];
         group(`Heard here, last ${Math.round(R.window_days || 3)} days`, top.length ? chips(top, x => `${x.name} · ${x.count}`) : el("div", "hint", "No region-tagged messages heard lately."),
           R.unknown ? el("div", "hint", `${plural(R.unknown, "tagged message")} from a region it can't name yet. Add the name below if you know it.`) : null,
@@ -2722,12 +2751,15 @@ function frame(now) {
   for (let i = pops.length - 1; i >= 0; i--) if (!drawPop(pops[i], now)) pops.splice(i, 1);
   if (beams.length || pops.length || lit.size || names.length) requestAnimationFrame(frame); else running = false;
 }
+// A channel post the page can't put one name to, called what the list calls it: "Unknown channel 9E" when Porchlight
+// has no key for it, "#a or #b" when two channels it reads share that short code.
+function chanGuess(label) { const l = String(label || ""); return /^CHAN [0-9A-F]{2}$/.test(l) ? `Unknown channel ${l.slice(5)}` : l.includes("/") ? l.split("/").join(" or ") : "a channel"; }
 function handle(e) {
   if (e.type === "CHAN" && e.chan && e.person === true) { (e.demo ? demoLast : liveLast)[e.chan] = Date.now() / 1000; listSoon(); }
   if (paused) { missed++; status(); return; }
   if (!S.layers.moving || (inPast() && !e.demo) || document.hidden) return;
   const meLL = me ? [me.lon, me.lat] : null, g = groupOf(e.type), chan = g === "chan" ? (e.chan || null) : null;
-  const color = chan ? chanColor(chan) : CHALK[theme], tag = g === "chan" ? (chan || "a channel") : TAGS[g];
+  const color = chan ? chanColor(chan) : CHALK[theme], tag = g === "chan" ? (chan || chanGuess(e.label)) : TAGS[g];
   if (e.tx) { if (show.tx && meLL) addPop(meLL, color, 1.3); return; }
   if (!show[g] || (e.dup && !show.dups)) return;
   const stops = []; let faint = !!e.dup;
@@ -3160,7 +3192,8 @@ SHEETS.home = () => {
         if (e.type === "checkbox") e.checked = !!v;
         else { if (e.tagName === "SELECT" && ![...e.options].some(o => o.value === String(v))) e.append(new Option(String(v), String(v))); e.value = v; } }
       sh.fillScopes(); OH.at = 0; openhopRegions(() => { if (sh.fillScopes && sh.pad && sh.pad.isConnected) sh.fillScopes(); });
-      for (const b of pad.querySelectorAll(".setting .info")) b.onclick = () => { const h = q("#" + b.getAttribute("aria-controls")), opening = h.hidden; h.hidden = !opening; b.setAttribute("aria-expanded", String(opening)); };
+      for (const b of pad.querySelectorAll(".setting .info")) b.onclick = () => { const h = q("#" + b.getAttribute("aria-controls")), opening = h.hidden; h.hidden = !opening; b.setAttribute("aria-expanded", String(opening)); b.textContent = opening ? "Less" : "More"; };
+      { const an = q("#p-announce"), pace = q("#pace-row"), show = () => { pace.hidden = !an.checked; }; an.addEventListener("change", show); show(); }   // the pace only matters while announcements are on
       const hops = q("#p-max-hops"); hops.onchange = hops.onfocus = () => showReach(+hops.value, 8000);   // the repeaters within that reach glow on the map
       // the released page's buttons, in its order
       const rm = btn("", "", "Remove"); rm.title = "Turn off and delete Porchlight's companion from openHop (do this before uninstalling)";
@@ -3169,9 +3202,14 @@ SHEETS.home = () => {
       const light = btn("primary", "", "Light the porch", () => lightPorch(read()));
       rm.onclick = () => { if (rm.dataset.sure) { run("Removing the companion…", () => rpc("porch", { action: "remove", form: read() }), r => r.note || "Removed. Porchlight can now be uninstalled from the Plugins page."); delete rm.dataset.sure; rm.textContent = "Remove"; }
         else { rm.dataset.sure = "1"; rm.textContent = "Remove: press again to confirm"; setTimeout(() => { delete rm.dataset.sure; rm.textContent = "Remove"; }, 5000); } };
-      const row = el("div", "acts"); row.style.justifyContent = "flex-end"; row.append(rm, off, save, light); pad.append(row);
+      // Save and the light switch stay in reach while the settings scroll; Remove sits apart at the very end, where it
+      // can't be pressed by mistake for Save. The buttons and what they do are the released page's.
+      const row = el("div", "acts"); row.style.justifyContent = "flex-end"; row.append(off, save, light);
+      const stick = el("div", "stick"); stick.append(q("#porch-note"), row); pad.append(stick);
+      const rg = el("div", "group"); rg.append(el("h3", "", "Remove Porchlight from this repeater"), el("div", "hint", "Turns the porch off and deletes Porchlight's companion from openHop. Do this before uninstalling the plugin."));
+      const ra = el("div", "acts"); ra.append(rm); rg.append(ra); pad.append(rg);
       sh.lightBtn = light; sh.saveBtn = save; sh.offBtn = off;
-      sh.saidEl = el("div", "group"); pad.insertBefore(sh.saidEl, q(".settings"));
+      sh.saidEl = el("details", "fold"); pad.insertBefore(sh.saidEl, q(".settings"));
     }
     // what changes while it is open: the released state line, the setup steps, bots spotted, the scope lock
     // the buttons follow the porch: lit, there is nothing to light, so Save leads; dark, Light the porch leads.
@@ -3185,7 +3223,7 @@ SHEETS.home = () => {
       : `Dark: ${p.reason || "not lit yet"}` + (/companion removed/.test(p.reason || "") && !OWNER.needsConnect
         ? ". Porchlight's access to openHop is still there: press Remove again to take it away too, or Light the porch to use it again" : "");
     st.className = "porch-state" + (p.lit && !p.scope_problem ? "" : " dark");
-    const steps = p.steps || [], showSteps = p.lit || busyNow || steps.some(x => !x.ok);
+    const steps = p.steps || [], showSteps = busyNow || steps.some(x => !x.ok);   // while lighting, or when a step failed; lit and well, the line above says it
     q("#porch-steps").replaceChildren(...(showSteps ? steps : []).map(x => el("li", x.ok ? "" : "bad", x.text)));
     const bots = OWNER.bots || {}, why = { name: "name", posts: "automatic posts", loop: "fired at our posts" };
     q("#p-bots-spotted").textContent = !bots.detect ? "" : (bots.spotted || []).length ? "Spotted lately: " + bots.spotted.map(b => `${b.name} (${why[b.why] || b.why})`).join(", ") : "No bots spotted lately.";
@@ -3196,7 +3234,7 @@ SHEETS.home = () => {
     const n = q("#porch-note"); if (n.textContent !== porchNote) n.textContent = porchNote;
     const last = said(), sig = JSON.stringify(last.map(x => x.t));
     if (sh.saidSig !== sig) { sh.saidSig = sig; sh.saidEl.replaceChildren();
-      if (last.length) { sh.saidEl.append(el("h3", "", "What it last said in #porchlight"));
+      if (last.length) { sh.saidEl.append(el("summary", "", "What it last said in #porchlight"));
         const list = el("div", "msgs"); for (const x of last) { const r = el("div", "msg"); r.append(el("div", "t", x.text), el("div", "sub", agoText(x.t))); list.append(r); } sh.saidEl.append(list); } }
   };
   return sh;
@@ -3231,7 +3269,7 @@ SHEETS.add = () => {
         i.oninput = reset; i.onkeydown = ev => { if (ev.key === "Enter") go(); };
         const r = el("div", "acts"); r.style.flexWrap = "nowrap"; r.append(i, b); const w = el("div"); w.append(r, ask); return w; };
       const tags = n => n.map(x => "#" + x.replace(/^#+/, "").toLowerCase()).join(", ");
-      group("Hashtag channels to decode", adder("#openhouse, #wardriving", "Hashtag channels to decode", "addNames", "names", n => `Added ${tags(n)}. Each shows in the list once it is heard here.`),
+      group("Read a hashtag channel", el("div", "what", "Type the #name people use, like #openhouse. Several at once is fine."), adder("#openhouse, #wardriving", "Hashtag channels to decode", "addNames", "names", n => `Added ${tags(n)}. Each shows in the list once it is heard here.`),
         el("div", "hint", `${(c.hashtags || []).length ? `Decoding: ${(c.hashtags || []).join(", ")}, and #porchlight.` : "#porchlight is always read."} A hashtag channel's name is its key, so a name added here is only a name to try: it reads a channel only if people really use that exact name.`));
       const pn = el("input", "field"), pk = el("input", "field"); pn.placeholder = "Family"; pk.placeholder = "00112233445566778899aabbccddeeff"; pn.setAttribute("aria-label", "Private channel name"); pk.setAttribute("aria-label", "Private channel key");
       pk.spellcheck = false; pk.autocomplete = "off";
@@ -3241,15 +3279,20 @@ SHEETS.add = () => {
         send("addPrivate", { name, secret: key }, `Added ${name}. Its messages show only to you.`); };
       const pm = el("div", "chips"); for (const x of c.private || []) { const b = btn("", "x", x.name, () => send("removePrivate", { name: x.name }, `Removed ${x.name}'s key.`)); b.title = `Take ${x.name}'s key off this repeater`; pm.append(b); }
       const a2 = el("div", "acts"); a2.append(btn("primary", "plus", "Add", addPriv));
-      group("Private channels: a name, then its key", pn, pk, err, a2, el("div", "hint", "The key is what reads the channel. The name is only what it is called on this page. A private channel is never shared: the porch names hashtag channels only, so a private channel's name, key and messages never go on air and never leave this repeater."), pm.children.length ? pm : null);
+      group("Read a private channel", el("div", "what", "Your name for it, then its key: the 32 letters and digits its members share."), pn, pk, err, a2, el("div", "hint", "The key is what reads the channel. The name is only what it is called on this page. A private channel is never shared: the porch names hashtag channels only, so a private channel's name, key and messages never go on air and never leave this repeater."), pm.children.length ? pm : null);
       const disc = el("label", "check"), dc = el("input"); dc.type = "checkbox"; dc.checked = c.discovery !== false; dc.onchange = () => send("setDiscovery", { on: dc.checked }, "Saved."); disc.append(dc, "Discover hashtag channels");
-      group("Discovery", disc, el("div", "hint", "Tries likely names, plus any #tag seen in chat, against channels without a key."));
+      group("Find channels automatically", disc, el("div", "hint", "Tries likely names, plus any #tag seen in chat, against channels without a key."));
       const seen = new Map(((OWNER.sources) || []).map(x => [x.url, x])), srcs = el("div", "group"); srcs.style.gap = "6px";
       for (const x of c.name_sources || []) { const got = seen.get(x.url) || {}, r = el("div");
         r.append(el("b", "", x.name || x.url), el("div", "hint", `${x.type} · ${got.error ? "failed (" + got.error + ")" : got.count != null ? Number(got.count).toLocaleString() + " names" + (got.fetched_at ? ", " + agoText(got.fetched_at) : "") : "not fetched yet"}`)); srcs.append(r); }
       if (!(c.name_sources || []).length) srcs.append(el("div", "hint", "None yet."));
-      group("Name sources", el("div", "hint", "Lists of hashtag channel names, fetched daily and tried against channels without a key. Add a names index (index.json), a channel catalog (a .json link) or a plain list of names (.txt or .txt.gz)."), srcs,
-        adder("https://… a .json, .txt or .txt.gz list", "Address of a list of names", "addSource", "url", () => "Source added. Porchlight fetches it within a day."));
+      const kinds = el("ul", "howto");
+      for (const [b, t] of [["A plain list", ": a web address ending in .txt or .txt.gz, with one #name on each line."], ["A channel catalog", ": a .json file shaped like the community MeshCore channel catalog."], ["A names index", ": an index.json like Porchlight's own, above."]]) { const li = el("li"); li.append(el("b", "", b), t); kinds.append(li); }
+      const cs = el("div", "hint"), csl = el("a", "", "Suggest it on GitHub"); csl.href = "https://github.com/mutiny19/porchlight-openhop-plugin/issues"; csl.target = "_blank"; csl.rel = "noopener";
+      cs.append(el("b", "", "A CoreScope can't be added here."), " Porches never contact one. Once a day the public CoreScopes are read for every porch together, and the channel names they have seen arrive through Porchlight names, above. Know a CoreScope that is missing? ", csl, ".");
+      group("Where the names come from", el("div", "what", "Lists of hashtag channel names, fetched daily and tried against channels without a key."), srcs,
+        el("h3", "", "Add a list of channel names"), el("div", "hint", "Paste the web address of a list. Three kinds work:"), kinds,
+        adder("https://… the address of a list", "Address of a list of names", "addSource", "url", () => "Source added. Porchlight fetches it within a day."), cs);
       group("Extra names to try", adder("#mytown, #mytown-wx", "Extra names to try", "addGuesses", "names", n => `Added ${tags(n)} to the names it tries.`),
         (c.guesses || []).length ? el("div", "hint", `Trying: ${(c.guesses || []).join(", ")}`) : null);
       const st = el("div", "saved" + (sh.bad ? " bad" : ""), sh.note); st.setAttribute("role", "status"); pad.append(st);

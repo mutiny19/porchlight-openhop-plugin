@@ -21,6 +21,19 @@ and sends is the same as in 0.15.5.
   channel and where the post started are still on the message.
 - **A fresher look.** Headings in plain case, each channel's activity bars in that channel's colour, and the facts in
   a channel's view as a grid.
+- **Settings that say what they do.** On The porch, each setting has one plain line under it, and its full explanation
+  opens from "More" (it was behind a small "i"). The settings sit under four headings: What it says, Who it answers,
+  Announcements, Where its posts go. The announcement pace shows only while announcements are on. Save and Turn off
+  stay in reach as the settings scroll, and Remove has its own place at the end. The how-to and "What it last said"
+  fold away, and the setup steps show only while the porch is being lit or when one of them failed. Every setting,
+  its choices and what it does are unchanged.
+- **Channels and keys says how to add a list.** Its parts are now "Read a hashtag channel", "Read a private channel",
+  "Find channels automatically" and "Where the names come from", which lists the three kinds of name list that can be
+  added. It also says that a CoreScope can't be added on a porch (porches never contact one; a daily job reads them
+  for every porch together) and where to suggest one that is missing.
+- **Region scopes starts with this porch's own setting;** the explanation of what a region scope is opens on request.
+- **A post on a channel the map can't name** is labelled as the list names it, "Unknown channel 9E", instead of
+  "a channel".
 
 ## 0.15.5
 

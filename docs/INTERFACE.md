@@ -166,6 +166,14 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
 
 - **The credit and license notice** sit at the foot of Settings, in small text, as `NOTICE` asks.
 
+- **Settings say what they do (0.15.6, owner: "simpler to use, and more clear on what each setting does").** The porch's
+  ten settings keep their names, choices, behaviour and full explanations (the reviewed words); each gained one plain
+  line in view, the explanation moved from an "i" to "More", and they are grouped under four headings. Save and Turn
+  off are in a bar that stays in view; Remove is alone at the end. Channels and keys names its parts by what the owner
+  wants to do and explains the kinds of name list. Names and sources are still add-only.
+- **A CoreScope is not a setting.** Owners asked how to add one. Porches never contact a CoreScope: the daily Names job
+  reads the ones in `tools/corescopes.json` for every porch. The page says so and links to GitHub to suggest one.
+
 ## Open questions
 
 - **A phone.** Narrow screens (760 px and under) get a bottom sheet. After the owner found the map and the channel

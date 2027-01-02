@@ -51,7 +51,8 @@ def test_an_old_knock_is_history_and_a_knock_before_lighting_says_so():
 
 
 def test_a_dark_porch_does_not_list_the_steps_that_lit_it():
-    assert "showSteps = p.lit || busyNow || steps.some(x => !x.ok)" in PAGE
+    # 0.15.6: nor does a lit one that is well; the steps show while lighting and when one of them failed
+    assert "showSteps = busyNow || steps.some(x => !x.ok)" in PAGE
 
 
 def test_a_removal_that_left_the_access_token_says_so():
