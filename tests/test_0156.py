@@ -72,3 +72,9 @@ def test_the_page_uses_the_likely_name_and_names_what_it_cannot_place():
     page = (Path(__file__).resolve().parents[1] / "plugin" / "ui" / "index.html").read_text()
     assert "m.likely || {}" in page and "out[k] = [n]" in page
     assert "Unknown channel ${l.slice(5)}" in page and 'join(" or ")' in page
+
+
+def test_channel_data_packets_are_named_the_same_way():
+    from pathlib import Path
+    page = (Path(__file__).resolve().parents[1] / "plugin" / "ui" / "index.html").read_text()
+    assert "(r.type === 5 || r.type === 6) && payload.length >= 2" in page

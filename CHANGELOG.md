@@ -38,7 +38,7 @@ and sends is the same as in 0.15.5.
   5). Otherwise the map says both, "#news or #weather". The channel list was always exact: it reads each post with
   its key.
 - **A post on a channel the map can't name** is labelled as the list names it, "Unknown channel 9E", instead of
-  "a channel".
+  "a channel". Channel data packets are named the same way as channel text (they were always "a channel").
 - **Replay shows the day and time** of what it is playing, and plays the day in order from its start (it began at a
   random moment).
 

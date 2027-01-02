@@ -1567,7 +1567,8 @@ const MM = (() => {
     const f = resolvePath(path), stops = path.map((h, i) => { const [n, sure] = f[i]; return { h: h.toUpperCase(), name: n ? n.name : null, lat: n ? n.lat : null, lon: n ? n.lon : null, sure }; });
     let origin = null, label = tname, chan = null;
     if (r.type === 4 && payload.length >= 64) { const n = byPk.get(payload.slice(0, 64).toUpperCase()); if (n) origin = { h: n.pk.slice(0, 4), name: n.name, lat: n.lat, lon: n.lon, sure: true }; }
-    if (r.type === 5 && payload.length >= 2) { const h = payload.slice(0, 2).toUpperCase(), names = hashes[h] || []; label = names.join("/") || "CHAN " + h; if (names.length === 1) chan = names[0]; }
+    // channel text (5) and channel data (6) both start with the channel's one-byte code
+    if ((r.type === 5 || r.type === 6) && payload.length >= 2) { const h = payload.slice(0, 2).toUpperCase(), names = hashes[h] || []; label = names.join("/") || "CHAN " + h; if (names.length === 1) chan = names[0]; }
     return { id: r.id, ts: r.timestamp, type: tname, label, route: r.route, chan, person: null, rssi: r.rssi, snr: r.snr, dup: !!r.is_duplicate, relayed: !!r.transmitted && !ownTx, tx: ownTx, hops: stops, origin, hash: r.packet_hash };
   }
   return { km, nodeFrom, setNodes, setIndex, resolvePath, areaOf, areas, activity, routes, reach, pulse, hops, porches, build };
