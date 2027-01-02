@@ -40,7 +40,7 @@ and sends is the same as in 0.15.5.
 - **A post on a channel the map can't name** is labelled as the list names it, "Unknown channel 9E", instead of
   "a channel". Channel data packets are named the same way as channel text (they were always "a channel").
 - **Replay shows the day and time** of what it is playing, and plays the day in order from its start (it began at a
-  random moment).
+  random moment). Its button is now with the timeline too ("Time" on a phone), not only in Look and sound.
 
 ## 0.15.5
 

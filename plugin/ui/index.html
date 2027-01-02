@@ -417,6 +417,7 @@
   details.fold[open] > summary::before { content:"\2212"; }
   .stick { position:sticky; bottom:0; z-index:2; margin:0 -16px; padding:8px 16px 10px; background:var(--paper); box-shadow:0 -1px 0 var(--rule); display:flex; flex-direction:column; gap:6px; }
   .stick .porch-note:empty { display:none; } .stick .porch-note { margin:0; }
+  #timeActs { margin-top:8px; justify-content:flex-start; }
   /* ---- short phones (an iPhone in Safari shows about 660 px): nothing fixed between the header and the list but the
      switch; the timeline is the switch's third part; everything a little lower ---- */
   @media (max-width:760px) {
@@ -489,6 +490,7 @@
     <button type="button" class="btn icon quiet" id="timeFold" aria-controls="time" aria-label="Tuck the timeline away"><svg class="i sm"><use href="#i-down"/></svg></button></div>
   <canvas id="hist" role="slider" tabindex="0" aria-label="When the window ends: drag, or use the arrow keys" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="ending now"></canvas>
   <div class="axis"><span id="axFrom"></span><span class="legend" id="legend"><span>quiet</span><i id="keyRamp"></i><span>busy</span></span><span>now</span></div>
+  <div class="acts" id="timeActs"><button type="button" class="btn" id="replayBtn"><svg class="i sm"><use href="#i-replay"/></svg><span>Replay yesterday, sped up</span></button></div>
 </section>
 
 <aside id="rail" class="glass" aria-label="Porchlight">
@@ -2778,6 +2780,9 @@ function listSoon() { if (!listT) listT = setTimeout(() => { listT = null; if (s
 
 // ---- replay: what this repeater really heard yesterday, sped up --------------------------------------------------
 let replayTimer = null;
+// Replay sits with the other time controls (the timeline; "Time" on a phone), as well as in Look and sound.
+function replaySync() { const b = $("replayBtn"); b.lastElementChild.textContent = replayTimer ? "Back to live" : "Replay yesterday, sped up"; b.classList.toggle("primary", !!replayTimer); }
+$("replayBtn").onclick = () => { replayTimer ? stopReplay() : startReplay(); };
 async function startReplay() {
   if (replayTimer) return;
   let evs = []; try { evs = (await getJSON("api/replay")).events || []; } catch (e) {}
@@ -2791,9 +2796,9 @@ async function startReplay() {
   const step = () => { if (!paused) { const ev = evs[k++ % evs.length]; if (ev.ts) $("badgeText").textContent = `Replay: ${when(ev.ts)}, sped up`;
       handle(Object.assign({ ...ev }, { ts: Date.now() / 1000, demo: true, dup: false })); }
     replayTimer = setTimeout(step, 650 + Math.random() * 900); };
-  step(); if (sheetNow) sheetNow.update();
+  step(); replaySync(); if (sheetNow) sheetNow.update();
 }
-function stopReplay() { clearTimeout(replayTimer); replayTimer = null; for (const k of Object.keys(demoLast)) delete demoLast[k]; $("badge").hidden = true; drawHist(); if (sheetNow) sheetNow.update(); else renderList(); }
+function stopReplay() { clearTimeout(replayTimer); replayTimer = null; replaySync(); for (const k of Object.keys(demoLast)) delete demoLast[k]; $("badge").hidden = true; drawHist(); if (sheetNow) sheetNow.update(); else renderList(); }
 
 // ---- the address keeps the view -----------------------------------------------------------------------------------
 let userMoved = !!Q.get("at");
