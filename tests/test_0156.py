@@ -78,3 +78,14 @@ def test_channel_data_packets_are_named_the_same_way():
     from pathlib import Path
     page = (Path(__file__).resolve().parents[1] / "plugin" / "ui" / "index.html").read_text()
     assert "(r.type === 5 || r.type === 6) && payload.length >= 2" in page
+
+
+def test_the_page_never_calls_window_open():
+    """The page declares its own open() (it opens a panel), which replaces window.open: a call meant to open a tab
+    would open a panel named after the address instead. New tabs are opened with a link."""
+    import re
+    from pathlib import Path
+    page = (Path(__file__).resolve().parents[1] / "plugin" / "ui" / "index.html").read_text()
+    code = re.sub(r"//[^\n]*", "", page)
+    assert "function open(sel" in page and "window.open(" not in code
+    assert 'a.target = "_blank"; a.rel = "noopener"; a.click();' in page

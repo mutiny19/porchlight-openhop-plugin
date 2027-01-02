@@ -2922,7 +2922,9 @@ PL.on = m => {
 function ownerNeeds() {
   if (!OWNER) return null;
   if (!OWNER.signedIn) return { bad: true, text: "Sign-in ran out. Sign in to openHop again.", link: ["Sign in to openHop", OWNER.dashboard || "/"],
-    fix: ["Sign in to openHop", () => { window.open(OWNER.dashboard || "/", "_blank"); }] };   // in its own tab: this page carries on by itself once that is done
+    // In its own tab: this page carries on by itself once that is done. A link, not window.open: this page's own
+    // open() (which opens a panel) has taken that name.
+    fix: ["Sign in to openHop", () => { const a = document.createElement("a"); a.href = OWNER.dashboard || "/"; a.target = "_blank"; a.rel = "noopener"; a.click(); }] };
   if (OWNER.needsConnect) return { bad: OWNER.tokenRefused, text: OWNER.tokenRefused ? "openHop no longer accepts Porchlight's access. Connect again." : "Not connected to this repeater yet.", act: ["Connect", () => rpc("connect")] };
   const p = OWNER.porch || {};
   if (p.lit && p.scope_problem) return { bad: true, text: `Lit, but sending nothing: ${p.scope_problem}`, fix: ["Clear the region: post to every repeater", () => rpc("clearScope").catch(() => {})] };
