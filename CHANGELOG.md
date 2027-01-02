@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.15.6
+
+The Region scope fix of 0.14.5, and a page that works on a phone. Apart from that fix, what a porch hears, answers
+and sends is the same as in 0.15.5.
+
+- **The region that was checked is the region a post is sent with.** Porchlight asks the Repeater its version right
+  before a scoped post. If the settings changed while that answer was on its way, the region before was the one
+  checked and the region after was the one used; an invalid one has no key, so the post went out unscoped. The region
+  is now read once for the check and the post. If it changed in between, to anything, that post isn't sent, and the
+  next one uses the new setting. (Found in the openHop catalogue review of 0.14.4 and fixed there in 0.14.5.)
+- **One part of the panel at a time.** A switch at the top shows "Your porch" or "The neighborhood", on every screen.
+  The channel list is one tap away and gets the whole panel, instead of sitting under a long strip.
+- **A phone.** The panel is a sheet that starts a little over half way up, so the map and the first channels show
+  together. The timeline is the switch's third part, "Time". Sized for a phone the size of an iPhone 15.
+- **A knock opens nothing over the map.** "Your porch" pulses and keeps a dot until it is looked at. Its card shows
+  the knock, a line saying what the porch is doing about it, and then its answers. The panel with a knock's details
+  (the way it came in, the signal) opens from that line on a wide screen.
+- **Repeater names beside a passing message** show only when the map is zoomed in close, and not on a phone. The
+  channel and where the post started are still on the message.
+- **A fresher look.** Headings in plain case, each channel's activity bars in that channel's colour, and the facts in
+  a channel's view as a grid.
+
 ## 0.15.5
 
 Only the notices changed: what a porch hears, answers and sends is the same as in 0.15.4.
