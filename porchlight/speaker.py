@@ -194,7 +194,7 @@ class Speaker:
             self.porch_post_t = max(self.porch_post_t, float(m.get("t") or 0))
         if not text or self.porch.is_mine(sender, text):
             return
-        self._note_other(text)
+        self._note_other(text, m.get("t"))
         if not self.porch.lit or m.get("t", 0) < self.started - 5 or time.time() - m.get("t", 0) > 120:
             return  # dark, or old traffic from the backfill: never answer it
         if sender.lower() == NODE_NAME.lower() or self.bots.is_bot(sender):
@@ -238,8 +238,12 @@ class Speaker:
         (#name (Area))."""
         return bool(text.startswith("@[") or PART_RE_OUT.match(text) or OTHER_ANNOUNCE_RE.match(text))
 
-    def _note_other(self, text: str) -> None:
-        now = time.time()
+    def _note_other(self, text: str, when: float | None = None) -> None:
+        """What another porch said, at the time it was said. `when` is the message's own time: a post read back from
+        the log (after a fresh install, or the first read after time away) is as old as it is. Stamped with the time
+        it was read, an answer of hours ago counted as "another porch answered them just now", and the porch stayed
+        quiet for two minutes to anyone who had been answered in the time it read back."""
+        now = min(time.time(), float(when)) if when else time.time()
         m = OTHER_REPLY_RE.match(text) or OTHER_ADD_RE.match(text) or OTHER_HELP_RE.match(text)
         if m:
             self.other_said[m.group(1).strip().lower()] = (now, text)

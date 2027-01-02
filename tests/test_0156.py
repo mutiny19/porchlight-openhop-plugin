@@ -89,3 +89,41 @@ def test_the_page_never_calls_window_open():
     code = re.sub(r"//[^\n]*", "", page)
     assert "function open(sel" in page and "window.open(" not in code
     assert 'a.target = "_blank"; a.rel = "noopener"; a.click();' in page
+
+
+# ---- found by a clean install on a live repeater: the first knock after it went unanswered ----
+
+def _lit(tmp_path):
+    from test_0153 import lit
+    return lit(tmp_path, reply_base_seconds=0.0, reply_hop_seconds=0.0)
+
+
+def test_an_old_answer_read_back_from_the_log_does_not_silence_the_porch(tmp_path):
+    """A fresh install reads the last two days of #porchlight back. Among them are answers to people, its own from
+    before included (it has no record of those). They are hours old, not "another porch answered them just now"."""
+    s, porch, api = _lit(tmp_path)
+    old = time.time() - 7200
+    s.hear({"sender": "Porchlight", "text": "@[Ann] 1/2 Welcome! Active near Elsewhere, IN: #test", "t": old, "hops": 2})
+    assert s.replied["ann"] <= old + 1 and s.other_said["ann"][0] <= old + 1
+    s._answer("Ann", 1, "knock")
+    assert api.sent, "the knock after a fresh install went unanswered"
+
+
+def test_an_answer_heard_a_moment_ago_still_keeps_the_porch_quiet(tmp_path):
+    s, porch, api = _lit(tmp_path)
+    s.hear({"sender": "Porchlight", "text": "@[Ann] 1/2 Welcome! Active near Elsewhere, IN: #test", "t": time.time() - 20, "hops": 2})
+    s._answer("Ann", 1, "knock")
+    assert api.sent == []
+
+
+def test_a_time_ahead_of_the_clock_is_not_trusted(tmp_path):
+    s, porch, api = _lit(tmp_path)
+    s._note_other("@[Ann] 1/2 Welcome! Active near Elsewhere, IN: #test", time.time() + 9999)
+    assert s.replied["ann"] <= time.time() + 1
+
+
+def test_an_old_announcement_read_back_is_as_old_as_it_is(tmp_path):
+    s, porch, api = _lit(tmp_path)
+    old = time.time() - 40 * 3600
+    s._note_other("#tornadowatch (heard for the first time near Elsewhere, IN)", old)
+    assert s.heard_ann["#tornadowatch"] <= old + 1

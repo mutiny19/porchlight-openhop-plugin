@@ -10,6 +10,11 @@ and sends is the same as in 0.15.5.
   checked and the region after was the one used; an invalid one has no key, so the post went out unscoped. The region
   is now read once for the check and the post. If it changed in between, to anything, that post isn't sent, and the
   next one uses the new setting. (Found in the openHop catalogue review of 0.14.4 and fixed there in 0.14.5.)
+- **A freshly installed porch answers its first knocks.** After a fresh install Porchlight reads the last two days of
+  #porchlight back from openHop's log. Answers it read there were counted as given at the moment they were read, so
+  for two minutes it took them for another porch answering just now and stayed quiet to those people. They are now
+  counted from when they were sent. The same held, less visibly, for posts read after time away. Found by removing
+  and reinstalling on a live repeater.
 - **One part of the panel at a time.** A switch at the top shows "Your porch" or "The neighborhood", on every screen.
   The channel list is one tap away and gets the whole panel, instead of sitting under a long strip.
 - **A phone.** The panel is a sheet that starts a little over half way up, so the map and the first channels show
