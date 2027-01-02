@@ -2126,7 +2126,9 @@ function renderList() {
   if (S.sort === "latest") items.sort((a, b) => (lastOf(b.name) || b.last || 0) - (lastOf(a.name) || a.last || 0));
   const focus = document.activeElement && document.activeElement.dataset && document.activeElement.dataset.chan;
   ul.replaceChildren();
-  if (!items.length) ul.append(el("li", "empty", ACT ? `Quiet street. No one's posted in ${windowText().toLowerCase()}. Try a longer window.` : "Listening for channels…"));
+  // signed out, the page can read nothing: say that, not that the street is quiet
+  const out = OWNER && ownerOrigin && !OWNER.signedIn;
+  if (!items.length) ul.append(el("li", "empty", out ? "Sign in to openHop to see the channels heard here." : ACT ? `Quiet street. No one's posted in ${windowText().toLowerCase()}. Try a longer window.` : "Listening for channels…"));
   for (const it of items) {
     const li = el("li"), b = el("button", "row"); b.type = "button"; b.dataset.chan = it.name;
     const last = lastOf(it.name) || it.last || 0, live = talking(it.name);
