@@ -4,7 +4,9 @@
 
 <a href="https://mutiny19.github.io/porchlight-openhop-plugin/porchlight-feature.mp4"><img src="https://raw.githubusercontent.com/mutiny19/porchlight-openhop-plugin/media/porchlight-feature.png" alt="Play the Porchlight feature video" width="720"></a>
 
-**[Watch the feature video](https://mutiny19.github.io/porchlight-openhop-plugin/porchlight-feature.mp4)** (2:17, with sound; the names and messages in it are made up)
+**[Watch the feature video](https://mutiny19.github.io/porchlight-openhop-plugin/porchlight-feature.mp4)** (2:17, with sound; recorded with
+Porchlight 0.15.3, so the page has changed since: see [The owner's page](#the-owners-page). The names and messages in
+it are made up.)
 
 **An openHop plugin that leaves the porch light on for anyone new to the mesh.**
 
@@ -75,20 +77,28 @@ lit porch are kept through updates.
 
 ## The owner's page
 
-One screen, opened from openHop's Plugins page: a map of what the repeater hears, with one panel beside it.
+One screen, opened from openHop's Plugins page: a map of what the repeater hears, with one panel beside it. On a
+phone the panel is a sheet over the lower part of the map, sized so both stay in view. The panel shows one part at a
+time: **Your porch** or **The neighborhood** (and, on a phone, **Time**).
 
 - **The porch light** is a switch at the top, with its state in words. Lit, the repeater is a house with its lamp on.
 - **`#porchlight` comes first**, because it is the one channel the porch speaks in: whether it is answering, the last
   things said there, today's asks and answers, what other porches have taught this one, and which
   porches were heard. Those aren't on the map: a porch's posts say which area it serves, not where it is.
-- **A knock slides out beside the panel** as it happens: who asked, the way it came in, the signal, then each part of
-  the porch's answer as it is sent, or why it stayed quiet. The knock is drawn on the map along the way it came.
+- **A knock pulses "Your porch"** as it happens, and the porch's card says who knocked and whether the porch is
+  waiting, answering or staying quiet, and why. Press that line for the whole of it: the way the knock came in, the
+  signal, and each part of the answer as it is sent. The knock is drawn on the map along the way it came.
 - **The neighborhood** is every channel the repeater hears: its kind, today's count, the last day by the hour, its
   last 100 messages, and where its posts start and travel. A channel without a key shows signal and timing.
-- **The map** glows where people post. Live messages cross it in their channel's colour, and with Music on each hop
-  plays the next beat of Satie's Gymnopédie No. 1.
-- **Settings** has the porch (the settings below, each with its explanation), Channels and keys, region scopes, look
-  and sound, and What's new.
+- **The map** glows where people post. Live messages cross it in their channel's colour, each with its channel's
+  name, or "Unknown channel" and its code when the name isn't known. With Music on each hop plays the next beat of
+  Satie's Gymnopédie No. 1.
+- **Replay the last 24 hours** sits with the timeline (and in Look and sound): the day's messages cross the map again,
+  sped up, with the date and time of each shown as it plays.
+- **Settings** has the porch (the settings below, grouped by what they are for, each with one line on what it does
+  and more on request), Channels and keys, region scopes, look and sound, and What's new.
+- **Signed out of openHop?** The page keeps your sign-in fresh while it is open. If it runs out anyway, **Sign in to
+  openHop** opens the dashboard's sign-in in a new tab, and the page carries on by itself once you are in.
 
 Smaller things the porch does show as notes that fade: a channel's name found, a bot spotted, another porch heard, the
 mesh getting busy. The full record of what the page shows and why is in [docs/INTERFACE.md](docs/INTERFACE.md).
