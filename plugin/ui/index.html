@@ -256,7 +256,7 @@
   @keyframes splashIn { from { opacity:0; transform:translateX(40px); } to { opacity:1; transform:none; } }
   body.calm #splash, body.calm #splash .a { animation:none; } body.calm #splash .wait i { animation:none; }
   @media (max-width:760px) { #splash { left:12px; right:12px; top:60px; width:auto; max-height:55%; } #splash .words { font-size:17px; } }
-  #badge .btn { background:rgba(255,255,255,.5); height:28px; }
+  #badge .btn { background:rgba(255,255,255,.5); height:28px; } #badgeText { font-variant-numeric:tabular-nums; }
   .maplibregl-ctrl-group { background:var(--glass) !important; -webkit-backdrop-filter:blur(16px); backdrop-filter:blur(16px);
     border-radius:var(--r-md) !important; box-shadow:var(--depth-1), inset 0 0 0 1px var(--edge) !important; overflow:hidden; }
   .maplibregl-ctrl-group button { width:36px; height:36px; }
@@ -2780,9 +2780,14 @@ async function startReplay() {
   let evs = []; try { evs = (await getJSON("api/replay")).events || []; } catch (e) {}
   $("badgeBtn").textContent = "Back to live"; $("badge").hidden = false;
   if (!evs.length) { $("badgeText").textContent = "Nothing to replay from yesterday yet"; setTimeout(() => { if (!replayTimer) drawHist(); }, 3000); return; }
-  let k = Math.floor(Math.random() * evs.length);
+  // In the order it happened, from the start of the day, so the date and time shown with it run forward.
+  evs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
+  const when = t => new Date(t * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
+  let k = 0;
   $("badgeText").textContent = `Replay: yesterday's ${evs.length} messages, sped up`;
-  const step = () => { if (!paused) handle(Object.assign({ ...evs[k++ % evs.length] }, { ts: Date.now() / 1000, demo: true, dup: false })); replayTimer = setTimeout(step, 650 + Math.random() * 900); };
+  const step = () => { if (!paused) { const ev = evs[k++ % evs.length]; if (ev.ts) $("badgeText").textContent = `Replay: ${when(ev.ts)}, sped up`;
+      handle(Object.assign({ ...ev }, { ts: Date.now() / 1000, demo: true, dup: false })); }
+    replayTimer = setTimeout(step, 650 + Math.random() * 900); };
   step(); if (sheetNow) sheetNow.update();
 }
 function stopReplay() { clearTimeout(replayTimer); replayTimer = null; for (const k of Object.keys(demoLast)) delete demoLast[k]; $("badge").hidden = true; drawHist(); if (sheetNow) sheetNow.update(); else renderList(); }

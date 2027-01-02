@@ -34,6 +34,8 @@ and sends is the same as in 0.15.5.
 - **Region scopes starts with this porch's own setting;** the explanation of what a region scope is opens on request.
 - **A post on a channel the map can't name** is labelled as the list names it, "Unknown channel 9E", instead of
   "a channel".
+- **Replay shows the day and time** of what it is playing, and plays the day in order from its start (it began at a
+  random moment).
 
 ## 0.15.5
 
