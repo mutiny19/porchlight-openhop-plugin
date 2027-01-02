@@ -368,6 +368,34 @@
   .msg .who { font-weight:600; margin-right:6px; }
   .msg.enc .t { color:var(--mute); }
   .msg .meta { display:flex; flex-wrap:wrap; gap:2px 10px; font-size:11px; color:var(--mute); margin-top:2px; }
+  /* ---- a fresher look (January 2027): headings in plain case, each channel's activity in its own colour, calmer cards.
+     Looks only: no words, controls or behaviour change. ---- */
+  .head h2, .sheet h3, #list .grp, #doing .t, #splash h3 { font-size:13px; letter-spacing:0; text-transform:none; }
+  .head h2 { font-size:15px; color:var(--ink); }
+  #list .grp { padding-top:14px; }
+  #doing { gap:8px; padding:12px 14px; }
+  #doing .t { color:var(--ink); align-items:baseline; gap:10px; } #doing .t span { font-size:12px; font-weight:500; color:var(--mute); white-space:nowrap; }
+  #doing .line { grid-template-columns:34px 1fr; } #doing .line .when { font-size:12px; color:var(--mute); }
+  .row { width:calc(100% - 12px); margin:0 6px; padding-left:20px; border-radius:var(--r-md); }
+  .row .bar { left:8px; width:3px; height:28px; margin-top:-14px; }
+  .row .count { font-variant-numeric:tabular-nums; }
+  .row .spark { height:22px; gap:1.5px; }
+  .row .spark i { width:3px; background:var(--chan, var(--mute)); opacity:.4; } .row .spark i.hot { background:var(--chan, var(--lamp)); opacity:1; }
+  .facts.line { display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:10px 12px; }
+  .facts.line > * { display:flex; flex-direction:column; gap:1px; font-size:11px; min-width:0; } .facts.line b { font-size:15px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .msg { padding:10px 12px; } .msg .meta { margin-top:3px; }
+  #doing .line { grid-template-columns:54px 1fr; } #doing .line .when { white-space:nowrap; }
+  #splash .kind { font-size:13px; letter-spacing:0; text-transform:none; }
+  #splashMore { display:none; }
+  @media (max-width:760px) {
+    #splash { max-height:none; padding:12px 14px; gap:6px; }
+    #splash:not(.more) dl, #splash:not(.more) .ans h3, #splash:not(.more) .ans .a:not(:last-of-type), #splash:not(.more) > .acts { display:none; }
+    #splash:not(.more) .words { font-size:15px; } #splash:not(.more) .words .who { display:inline; margin-right:6px; font-size:15px; }
+    #splash:not(.more) .ans .a { padding:6px 10px; font-size:13px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
+    #splash:not(.more) .ans .a small { display:none; }
+    #splash.more { max-height:55%; overflow:auto; }
+    #splashMore { display:inline-flex; margin-left:auto; }
+  }
 </style>
 </head>
 <body>
@@ -2561,6 +2589,9 @@ function addBeam(stops, color, faint, onArrive, tag, chan) {
   kick();
 }
 function addPop(ll, color, size, sparks) { pops.push({ ll, color, size, sparks: !!sparks, t0: performance.now() }); kick(); }
+// Repeater names beside a passing message: only when zoomed in close (on a wide view they pile up and say little; the
+// channel and where the post started are on the message itself, and each message's route is in the channel's list).
+function namesShow() { return map.getZoom() >= 10.5 && !NARROW.matches; }
 function lightNode(s, color, chan) {   // a repeater a message passed: a ring in its colour, and its name for a moment
   if (!s || !s.key) return;
   const now = performance.now();
@@ -2628,7 +2659,7 @@ function drawBeam(b, now) {
   ctx.restore();
   if (b.labelled) {   // one label per message: its channel; for a moment after each hop, the repeater too
     if (b.calm && b.still) { const c = proj(b.stops[0].ll); pill(b.still, c.x, c.y, b.color, alpha); }
-    else if (!b.calm && t < b.dur) pill(b.hop && now - b.hop.t < HOP_MS ? `${b.tag} · ${b.hop.name}` : b.tag, head.x, head.y, b.color, alpha);
+    else if (!b.calm && t < b.dur) pill(b.hop && now - b.hop.t < HOP_MS && namesShow() ? `${b.tag} · ${b.hop.name}` : b.tag, head.x, head.y, b.color, alpha);
   }
   if (!b.arrived && t >= b.dur) { b.arrived = true; if (b.stops.length <= 2 && !b.calm) noteFor(b.chan); b.onArrive && b.onArrive(); }
   return true;
@@ -2649,6 +2680,7 @@ function drawLit(now) {
   const shown = [];
   for (let i = names.length - 1; i >= 0; i--) {   // newest first; none closer than 40 px to another
     const n = names[i], g = 1 - (now - n.t0) / NAME_MS; if (g <= 0) { names.splice(i, 1); continue; }
+    if (!namesShow()) continue;
     const c = proj(n.ll); if (shown.some(p => Math.hypot(p.x - c.x, p.y - c.y) < 40)) continue; shown.push(c);
     ctx.save(); ctx.globalAlpha = Math.min(1, g * 1.6) * dimFor(n.chan); ctx.font = '600 11px Inter, -apple-system, "Segoe UI", Roboto, Helvetica, sans-serif'; ctx.textBaseline = "middle"; ctx.lineJoin = "round";
     ctx.lineWidth = 3; ctx.strokeStyle = THEMES[theme].halo; ctx.strokeText(n.text, c.x + 13, c.y + 1); ctx.fillStyle = THEMES[theme].route; ctx.fillText(n.text, c.x + 13, c.y + 1); ctx.restore();
@@ -2958,7 +2990,10 @@ function drawSplash() {
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const keep = box.scrollTop; box.replaceChildren();
   const top = el("div", "top"), kd = el("div", "kind" + (k.kind === "other" && !namesIn(m.text).length ? " other" : "")); kd.append(ico(k.kind === "knock" ? "chat" : k.kind === "other" ? "lantern" : "home", true), k.title);
-  const x = btn("icon quiet", "x", "", hideSplash); x.setAttribute("aria-label", "Close"); top.append(kd, x);
+  const x = btn("icon quiet", "x", "", hideSplash); x.setAttribute("aria-label", "Close");
+  const more = btn("quiet", "", box.classList.contains("more") ? "Less" : "Details", () => { const o = box.classList.toggle("more"); more.lastChild.textContent = o ? "Less" : "Details"; more.setAttribute("aria-expanded", String(o)); });
+  more.id = "splashMore"; more.setAttribute("aria-expanded", String(box.classList.contains("more")));
+  top.append(kd, more, x);
   const words = el("div", "words"); if (k.kind === "knock" && m.sender) words.append(el("span", "who", m.sender)); words.append(m.text);
   const dl = el("dl"), row = (a, b) => { dl.append(el("dt", "", a), el("dd", "", b)); };
   row("When", `${clockText(m.t)}`);

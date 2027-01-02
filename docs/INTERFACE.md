@@ -174,6 +174,13 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
   lower rows with group headings that stay in view, and a starting height of a little over half the screen so the map
   and the first rows show together. Nothing was reworded or removed; wide screens are unchanged. Checked in a phone-sized
   browser window with demo data, still not on a real phone.
+- **A fresher look (January 2027, owner: "the whole UI/UX is open to your improvements").** Headings are in plain case
+  instead of small capitals; each channel's activity bars are in that channel's colour; the facts in a channel's view
+  are a grid with the label over the value. On a phone a knock is a short banner (who, what, the latest answer) with a
+  "Details" button, so the map and the knock's path stay in view.
+- **Repeater names beside a passing message** are drawn only when the map is zoomed in close (zoom 10.5 and up) and not
+  on a phone. The owner asked whether they help; on a wide view they pile up, while the channel and where the post
+  started are on the message itself and each message's route is in the channel's list. Repeaters still light up.
 - **Size of the plugin's data.** Bounded: the index lists at most 100 posts per channel plus a count per channel per
   hour (about 50 KB on the repeater it was developed on). `runtime.json` is read by the page every 5 seconds while
   its tab is visible.
