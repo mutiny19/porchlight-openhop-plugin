@@ -490,7 +490,7 @@
     <button type="button" class="btn icon quiet" id="timeFold" aria-controls="time" aria-label="Tuck the timeline away"><svg class="i sm"><use href="#i-down"/></svg></button></div>
   <canvas id="hist" role="slider" tabindex="0" aria-label="When the window ends: drag, or use the arrow keys" aria-valuemin="0" aria-valuemax="30" aria-valuenow="0" aria-valuetext="ending now"></canvas>
   <div class="axis"><span id="axFrom"></span><span class="legend" id="legend"><span>quiet</span><i id="keyRamp"></i><span>busy</span></span><span>now</span></div>
-  <div class="acts" id="timeActs"><button type="button" class="btn" id="replayBtn"><svg class="i sm"><use href="#i-replay"/></svg><span>Replay yesterday, sped up</span></button></div>
+  <div class="acts" id="timeActs"><button type="button" class="btn" id="replayBtn"><svg class="i sm"><use href="#i-replay"/></svg><span>Replay the last 24 hours, sped up</span></button></div>
 </section>
 
 <aside id="rail" class="glass" aria-label="Porchlight">
@@ -2458,7 +2458,7 @@ const SHEETS = {
         check("Show rough locations too", S.guesses, v => { S.guesses = v; drawHeat(); saveUrl(); }, "Places that are a best guess, drawn fainter.")];
       if (S.by === "route") glow.push(check("Leave out the last hop into this repeater", S.skip, v => { S.skip = v; loadActivity(); saveUrl(); }));
       group("The glow", ...glow);
-      const acts = el("div", "acts"); acts.append(btn(replayTimer ? "primary" : "", "replay", replayTimer ? "Back to live" : "Replay yesterday, sped up", () => { replayTimer ? stopReplay() : startReplay(); }));
+      const acts = el("div", "acts"); acts.append(btn(replayTimer ? "primary" : "", "replay", replayTimer ? "Back to live" : "Replay the last 24 hours, sped up", () => { replayTimer ? stopReplay() : startReplay(); }));
       group("Replay", acts);
       group("Keys", el("div", "hint", "/ find · H map only, and back · Esc close · arrows move through the list"));
       group("About", el("div", "hint", "This map only listens; it never transmits. It shows no message text and no names of people: counts leave out bots and porches. Map © OpenStreetMap contributors, OpenFreeMap. © 2026 HOOP."));
@@ -2786,21 +2786,21 @@ function handle(e) {
 let listT = null;
 function listSoon() { if (!listT) listT = setTimeout(() => { listT = null; if (sheetNow) sheetNow.update(); else renderList(); tabText(); }, 900); }
 
-// ---- replay: what this repeater really heard yesterday, sped up --------------------------------------------------
+// ---- replay: what this repeater really heard in the last 24 hours, sped up --------------------------------------------------
 let replayTimer = null;
 // Replay sits with the other time controls (the timeline; "Time" on a phone), as well as in Look and sound.
-function replaySync() { const b = $("replayBtn"); b.lastElementChild.textContent = replayTimer ? "Back to live" : "Replay yesterday, sped up"; b.classList.toggle("primary", !!replayTimer); }
+function replaySync() { const b = $("replayBtn"); b.lastElementChild.textContent = replayTimer ? "Back to live" : "Replay the last 24 hours, sped up"; b.classList.toggle("primary", !!replayTimer); }
 $("replayBtn").onclick = () => { replayTimer ? stopReplay() : startReplay(); };
 async function startReplay() {
   if (replayTimer) return;
   let evs = []; try { evs = (await getJSON("api/replay")).events || []; } catch (e) {}
   $("badgeBtn").textContent = "Back to live"; $("badge").hidden = false;
-  if (!evs.length) { $("badgeText").textContent = "Nothing to replay from yesterday yet"; setTimeout(() => { if (!replayTimer) drawHist(); }, 3000); return; }
-  // In the order it happened, from the start of the day, so the date and time shown with it run forward.
+  if (!evs.length) { $("badgeText").textContent = "Nothing to replay from the last 24 hours yet"; setTimeout(() => { if (!replayTimer) drawHist(); }, 3000); return; }
+  // In the order it happened, oldest first, so the date and time shown with it run forward.
   evs.sort((a, b) => (a.ts || 0) - (b.ts || 0));
   const when = t => new Date(t * 1000).toLocaleString([], { weekday: "short", month: "short", day: "numeric", hour: "numeric", minute: "2-digit" });
   let k = 0;
-  $("badgeText").textContent = `Replay: yesterday's ${evs.length} messages, sped up`;
+  $("badgeText").textContent = `Replay: the last 24 hours, ${evs.length} messages, sped up`;
   const step = () => { if (!paused) { const ev = evs[k++ % evs.length]; if (ev.ts) $("badgeText").textContent = `Replay: ${when(ev.ts)}, sped up`;
       handle(Object.assign({ ...ev }, { ts: Date.now() / 1000, demo: true, dup: false })); }
     replayTimer = setTimeout(step, 650 + Math.random() * 900); };

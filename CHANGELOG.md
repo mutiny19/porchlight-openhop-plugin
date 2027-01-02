@@ -43,8 +43,9 @@ and sends is the same as in 0.15.5.
   is in the background too (it asks openHop for nothing else there). When the sign-in has run out, a "Sign in to
   openHop" button opens openHop in its own tab, and the Porchlight page carries on by itself once you have signed in.
   Porchlight never sees or asks for the password.
-- **Replay shows the day and time** of what it is playing, and plays the day in order from its start (it began at a
-  random moment). Its button is now with the timeline too ("Time" on a phone), not only in Look and sound.
+- **Replay shows the day and time** of what it is playing, and plays it in order, oldest first (it began at a random
+  moment). It is called what it is, "Replay the last 24 hours" (it said "yesterday"). Its button is now with the
+  timeline too ("Time" on a phone), not only in Look and sound.
 
 ## 0.15.5
 
