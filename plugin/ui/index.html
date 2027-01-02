@@ -281,7 +281,7 @@
   #darkCard { padding:8px 8px 8px 14px; display:flex; align-items:center; gap:10px; font-weight:500; border-radius:999px; white-space:nowrap; }
 
   /* ---- phones: the panel is a bottom sheet ---- */
-  #grab, #phoneTabs, #timeMore { display:none; }
+  #grab { display:none; }
   @media (max-width:760px) {
     :root { --ctl:40px; }
     #rail { top:auto; left:0; right:0; bottom:0; width:auto; height:var(--sheet, 240px); border-radius:var(--r-lg) var(--r-lg) 0 0;
@@ -311,10 +311,6 @@
     #phoneTabs:not([hidden]) ~ .head { padding-top:8px; padding-bottom:4px; } #phoneTabs:not([hidden]) ~ .head h2 { display:none; }   /* the switch already says it */
     #list .grp { padding-top:8px; }
     #list .grp { position:sticky; top:52px; z-index:2; background:var(--paper); padding-bottom:6px; } #phoneTabs[hidden] ~ #list .grp { top:0; }
-    /* the timeline folds to its one line of words; the button opens the chart */
-    #timeMore { display:inline-flex; margin-left:auto; flex:none; }
-    #time:not(.open) #periods, #time:not(.open) #hist, #time:not(.open) .axis { display:none; }
-    #time:not(.open) .top { flex-wrap:nowrap; } #time.open #timeMore svg { transform:rotate(180deg); }
     #status { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   }
   @media (prefers-reduced-motion: reduce) { .row.now .bar, .sheet { animation:none; } .glass, :root { transition:none; } }
@@ -386,15 +382,41 @@
   .msg { padding:10px 12px; } .msg .meta { margin-top:3px; }
   #doing .line { grid-template-columns:54px 1fr; } #doing .line .when { white-space:nowrap; }
   #splash .kind { font-size:13px; letter-spacing:0; text-transform:none; }
-  #splashMore { display:none; }
+  /* phones: a knock or an answer pulses "Your porch" (and leaves a dot there until it is looked at); no panel opens */
+  #phoneTabs button.news::after { content:""; display:inline-block; width:7px; height:7px; margin-left:6px; border-radius:50%; background:var(--lamp); vertical-align:middle; }
+  #phoneTabs button.knocked { animation:knocked 1.1s ease-in-out 3; }
+  #rail.knocked { animation:railKnock 1.1s ease-in-out 3; }
+  @keyframes knocked { 50% { background:color-mix(in srgb, var(--lamp) 55%, transparent); color:var(--ink); box-shadow:0 0 0 3px color-mix(in srgb, var(--lamp) 35%, transparent); } }
+  @keyframes railKnock { 50% { box-shadow:0 -6px 26px color-mix(in srgb, var(--lamp) 60%, transparent); } }
+  body.calm #phoneTabs button.knocked, body.calm #rail.knocked { animation:none; }
+  @media (prefers-reduced-motion: reduce) { #phoneTabs button.knocked, #rail.knocked { animation:none; } }
+  /* ---- the same switch on every width: "Your porch" or "The neighborhood" (phones add "Time") ---- */
+  #phoneTabs { display:flex; position:sticky; top:0; z-index:3; height:48px; box-sizing:border-box; margin:0; padding:6px 12px; background:var(--paper); box-shadow:0 1px 0 var(--rule); }
+  #phoneTabs button { flex:1 1 auto; white-space:nowrap; padding:0 8px; }
+  #phoneTabs button[hidden], #phoneTabs [data-k="time"] { display:none; }
+  #body[data-tab="hood"] #doing { display:none; }
+  #body[data-tab="porch"] .scroll > .head, #body[data-tab="porch"] #hood, #body[data-tab="porch"] #list, #body[data-tab="porch"] #ownerRows,
+  #body[data-tab="porch"] #findWrap, #body[data-tab="porch"] #found { display:none; }
+  #phoneTabs ~ .head { padding-top:8px; } #phoneTabs ~ .head h2 { display:none; }   /* the switch already says it */
+  #list .grp { position:sticky; top:48px; z-index:2; background:var(--paper); }
+  #doing { margin-top:10px; }
+  /* what the porch is doing about the newest knock, in its card */
+  #doing .wait { display:flex; align-items:center; gap:8px; padding:6px 10px; border:0; border-radius:var(--r-md); background:color-mix(in srgb, var(--lamp) 12%, transparent); color:var(--ink); font-size:12.5px; text-align:left; }
+  #doing .wait i { width:8px; height:8px; border-radius:50%; background:var(--lamp); animation:waitPulse 1.2s ease-in-out infinite; flex:none; }
+  body.calm #doing .wait i { animation:none; }
+  /* ---- short phones (an iPhone in Safari shows about 660 px): nothing fixed between the header and the list but the
+     switch; the timeline is the switch's third part; everything a little lower ---- */
   @media (max-width:760px) {
-    #splash { max-height:none; padding:12px 14px; gap:6px; }
-    #splash:not(.more) dl, #splash:not(.more) .ans h3, #splash:not(.more) .ans .a:not(:last-of-type), #splash:not(.more) > .acts { display:none; }
-    #splash:not(.more) .words { font-size:15px; } #splash:not(.more) .words .who { display:inline; margin-right:6px; font-size:15px; }
-    #splash:not(.more) .ans .a { padding:6px 10px; font-size:13px; display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; }
-    #splash:not(.more) .ans .a small { display:none; }
-    #splash.more { max-height:55%; overflow:auto; }
-    #splashMore { display:inline-flex; margin-left:auto; }
+    #grab { height:16px; } #grab::before { margin-top:6px; }
+    #sign { padding:0 14px 8px 16px; gap:2px 8px; border-bottom:0; } #sign h1 { font-size:18px; } #sign #tools .btn { height:36px; } #sign #status { margin-top:0; }
+    #time { order:3; display:none; flex:none; padding:10px 16px 18px; border-bottom:0; }
+    #rail[data-tab="time"] #time { display:block; } #rail[data-tab="time"] #body { flex:none; }
+    #body[data-tab="time"] .scroll > :not(#phoneTabs) { display:none; }
+    #phoneTabs [data-k="time"]:not([hidden]) { display:revert; }
+    #list .grp { top:48px; padding-top:8px; }
+    #phoneTabs:not([hidden]) ~ .head { padding:6px 12px 0; }
+    .row { min-height:48px; padding-top:4px; padding-bottom:4px; }
+    .field, input, select, textarea { font-size:16px; }   /* smaller text makes iOS zoom the page when a field is tapped */
   }
 </style>
 </head>
@@ -448,7 +470,6 @@
 <button type="button" class="chip glass" id="railTab" hidden aria-controls="rail" aria-expanded="false"></button>
 <section id="time" class="glass away" aria-label="Time window" inert>
   <div class="top"><b id="winText">Last 7 days</b><span id="winSub" class="mute num"></span>
-    <button type="button" class="btn" id="timeMore" aria-expanded="false" aria-controls="hist">Chart<svg class="i sm"><use href="#i-down"/></svg></button>
     <div class="seg" id="periods" role="group" aria-label="Period">
       <button type="button" data-h="24" aria-pressed="false">Day</button><button type="button" data-h="72" aria-pressed="false">3 days</button>
       <button type="button" data-h="168" aria-pressed="true">Week</button><button type="button" data-h="720" aria-pressed="false">Month</button></div>
@@ -1843,6 +1864,7 @@ function renderBody() {
   if (key !== bodyKey) {
     bodyKey = key; sheetNow = S.sel ? (SHEETS[S.sel.kind] || SHEETS.rep)(S.sel) : null;
     body.replaceChildren(S.sel ? buildSheet(sheetNow) : buildList());
+    if (S.sel) rail.dataset.tab = ""; else phoneTab();
     if (S.sel) { const h = body.querySelector(".sheet h2"); if (h) { h.tabIndex = -1; h.focus({ preventScroll: true }); } }
   }
   if (sheetNow) sheetNow.update(); else renderList();
@@ -1874,7 +1896,7 @@ function buildList() {
     else if (ev.key === "Escape" && find.value) { ev.stopPropagation(); find.value = ""; searchFor(""); } };
   find.onblur = () => setTimeout(() => { if (!find.value && !found.contains(document.activeElement)) fw.hidden = true; }, 150);
   const tabs = el("div", "seg"); tabs.id = "phoneTabs"; tabs.hidden = true; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Show");
-  for (const [k, t] of [["porch", "Your porch"], ["hood", "The neighborhood"]]) { const b = el("button", "", t); b.type = "button"; b.dataset.k = k; b.onclick = () => phoneTab(k, true); tabs.append(b); }
+  for (const [k, t] of [["porch", "Your porch"], ["hood", "The neighborhood"], ["time", "Time"]]) { const b = el("button", "", t); b.type = "button"; b.dataset.k = k; b.onclick = () => phoneTab(k, true); tabs.append(b); }
   wrap.append(tabs);
   const doing = el("div"); doing.id = "doing"; doing.hidden = true;
   wrap.append(doing);
@@ -1961,11 +1983,12 @@ const ownerChan = id => (ownerChans() || []).find(c => c.name === id || c.key ==
 function phoneTab(k, chosen) {
   const t = $("phoneTabs"), d = $("doing"); if (!t) return;
   if (chosen) localStorage.setItem("pl-tab", k);
-  const can = !!(d && !d.hidden); t.hidden = !can;
-  k = can ? (k || localStorage.getItem("pl-tab") || "porch") : "hood";
-  $("body").dataset.tab = k;
-  for (const b of t.children) b.setAttribute("aria-pressed", String(b.dataset.k === k));
+  const can = !!(d && !d.hidden);                      // no porch card (not signed in as the owner): nothing to show under "Your porch"
+  k = k || localStorage.getItem("pl-tab") || "porch"; if ((k === "porch" && !can) || (k === "time" && !NARROW.matches)) k = "hood";
+  t.hidden = false; $("body").dataset.tab = k; rail.dataset.tab = k;
+  for (const b of t.children) { b.setAttribute("aria-pressed", String(b.dataset.k === k)); if (b.dataset.k === "porch") { b.hidden = !can; if (k === "porch") b.classList.remove("news"); } }
   if (chosen) t.parentElement.scrollTop = 0;
+  if (k === "time") requestAnimationFrame(drawHist);
 }
 function renderDoing() {
   const d = $("doing"); if (!d) return;
@@ -1984,6 +2007,12 @@ function renderDoing() {
     say.append(el("b", "", kind === "reply" ? "Your porch" : kind === "other" ? `Porch${areaIn(m.text) ? " near " + areaIn(m.text) : " nearby"}` : (m.sender || "Someone")), " ", m.text);
     r.append(el("span", "when", agoText(m.t).replace(" ago", "")), say); talk.append(r); }
   if (all.length) d.append(talk); else d.append(el("span", "l", "Nothing has been said in #porchlight yet."));
+  if (knockNow && knockNow.kind === "knock" && Date.now() - knockNow.at < 180000 && !knockNow.said.some(a => a.kind === "reply")) {
+    const [text, waiting] = knockWait(knockNow), w = el("button", "wait"); w.type = "button"; w.title = "Details of this knock";
+    if (waiting) w.append(el("i")); w.append(`${knockNow.lead.sender || "Someone"} knocked. ${text}`);
+    w.onclick = () => { if (NARROW.matches) open({ kind: "chan", id: "#porchlight" }); else showSplash(); };
+    d.append(w);
+  }
   // Porches learn from each other: the channel names other porches said in #porchlight are names this porch now tries,
   // and the ones it then found in use here are channels it reads because another porch said so.
   const taught = new Map(), reads = new Set(OWNER.channels.filter(c => c.kind !== "unknown").map(c => String(c.name).toLowerCase()));
@@ -2777,7 +2806,7 @@ function mapOnly() {
   hiddenAll = { ...AWAY }; for (const k of ["rail", "time"]) setAway(k, true); $("layers").hidden = true; $("railTab").hidden = true; $("timeTab").hidden = true;
   say("Map only. Press H to bring the panels back.");
 }
-const SNAP = () => [64, Math.round(innerHeight * 0.34), Math.round(innerHeight * 0.56), Math.round(innerHeight * 0.92)];
+const SNAP = () => [64, Math.round(innerHeight * 0.34), Math.round(innerHeight * (innerHeight < 720 ? 0.6 : 0.56)), Math.round(innerHeight * 0.92)];
 function setSheet(h) { document.documentElement.style.setProperty("--sheet", `${Math.round(h)}px`); $("grab").setAttribute("aria-expanded", String(h > 80)); }
 function placeTime() {   // on a phone the timeline lives in the panel, open
   if (NARROW.matches) { $("sign").after($("time")); $("time").classList.remove("away", "glass"); $("time").inert = false; }
@@ -2950,10 +2979,10 @@ function splashTalk(m) {
   // Conversation isn't a knock: it gets a note that fades and its line in the panel, not the slide-out and no "waiting".
   if (kind === "chat") { note(`${title}${m.sender ? ", by " + m.sender : ""}: ${m.text}`); moment("chat", String(m.text).slice(0, 90), `${m.sender || "Someone"} in #porchlight:`); return; }
   note(kind === "knock" ? `${title}${m.sender ? ", from " + m.sender : ""}: ${m.text}` : kind === "reply" ? `Your porch answered: ${m.text}` : `${title}${learned.length ? ": " + learned.join(", ") : ""}`);
-  const showing = knockNow && !$("splash").hidden && !$("splash").classList.contains("out") && Date.now() - knockNow.last < 180000;
+  const showing = knockNow && Date.now() - knockNow.last < 180000;
   if (kind === "knock" || !showing) knockNow = { lead: m, kind, title, said: [], at: Date.now(), last: Date.now() };
   else { knockNow.said.push({ m, kind, title, at: Date.now() }); knockNow.last = Date.now(); }
-  showSplash();
+  porchKnocked(); renderDoing(); if (!$("splash").hidden) drawSplash();
   say(`${title}${kind === "knock" && m.sender ? " from " + m.sender : ""}: ${m.text}`);
   if (!me || me.lat == null) return;
   const home = [me.lon, me.lat];
@@ -2970,6 +2999,25 @@ function splashTalk(m) {
   if (stops.length) { if (kind === "knock") for (const [i, size] of [2.5, 4].entries()) setTimeout(() => addPop(stops[0].ll, glow, size, i === 0), i * 220);
     addBeam(stops.concat([{ ll: home, key: "me", name: null, sure: true }]), glow, false, () => { addPop(home, glow, 3.5, true); setTimeout(() => addPop(home, glow, 5), 240); }, kind === "knock" ? "knock" : learned.length ? `learned ${learned[0]}` : "porch", null); }
   else { addPop(home, glow, 3.5, true); setTimeout(() => addPop(home, glow, 5), 240); }
+}
+// A knock or an answer opens nothing over the map, on any screen. "Your porch" pulses and keeps a dot until it is looked
+// at; the knock, what the porch is doing about it and its answers are in that card. If the panel is pulled down or tucked
+// away, its edge or its tab glows instead. The full details (the way in, the signal) open from the card.
+function porchKnocked() {
+  const b = document.querySelector('#phoneTabs [data-k="porch"]'), again = e => { if (!e) return; e.classList.remove("knocked"); void e.offsetWidth; e.classList.add("knocked"); };
+  if (b && !b.hidden) { again(b); if ($("body").dataset.tab !== "porch") b.classList.add("news"); }
+  if (!b || b.hidden || (NARROW.matches && rail.getBoundingClientRect().height < 140)) again(rail);
+  if (AWAY.rail) again($("railTab"));
+}
+// Why the porch has not answered the knock (yet): [words, still waiting, offer to change its reach]
+function knockWait(k) {
+  const m = k.lead, p = (OWNER && OWNER.porch) || {}, max = (OWNER && OWNER.fields && OWNER.fields.max_reply_hops), hops = (m.path || []).length;
+  if (!p.lit) return ["The porch is dark, so it stays quiet."];
+  if (p.lit_at && m.t < p.lit_at) return ["The porch was dark when this came in, so it stayed quiet."];
+  if (max != null && hops > max) return [`Beyond the porch's reach: this came ${plural(hops, "hop")} and the brightness is set to ${max}. `, false, true];
+  if (k.said.some(a => a.kind !== "reply")) return ["Another porch answered first, so yours stays quiet: one question gets one answer."];
+  if ((Date.now() - k.at) / 1000 < 90) return ["Waiting for the porch to answer…", true];
+  return ["No answer from this porch. It answers explicit requests (porchlight, knock, a #name, help), a few per person, and leaves the rest alone."];
 }
 function showSplash() {
   const box = $("splash");
@@ -2990,10 +3038,7 @@ function drawSplash() {
   if (box.dataset.sig === sig) return; box.dataset.sig = sig;
   const keep = box.scrollTop; box.replaceChildren();
   const top = el("div", "top"), kd = el("div", "kind" + (k.kind === "other" && !namesIn(m.text).length ? " other" : "")); kd.append(ico(k.kind === "knock" ? "chat" : k.kind === "other" ? "lantern" : "home", true), k.title);
-  const x = btn("icon quiet", "x", "", hideSplash); x.setAttribute("aria-label", "Close");
-  const more = btn("quiet", "", box.classList.contains("more") ? "Less" : "Details", () => { const o = box.classList.toggle("more"); more.lastChild.textContent = o ? "Less" : "Details"; more.setAttribute("aria-expanded", String(o)); });
-  more.id = "splashMore"; more.setAttribute("aria-expanded", String(box.classList.contains("more")));
-  top.append(kd, more, x);
+  const x = btn("icon quiet", "x", "", hideSplash); x.setAttribute("aria-label", "Close"); top.append(kd, x);
   const words = el("div", "words"); if (k.kind === "knock" && m.sender) words.append(el("span", "who", m.sender)); words.append(m.text);
   const dl = el("dl"), row = (a, b) => { dl.append(el("dt", "", a), el("dd", "", b)); };
   row("When", `${clockText(m.t)}`);
@@ -3004,13 +3049,9 @@ function drawSplash() {
   if (k.kind === "knock") {
     const sec = el("div", "ans"); sec.append(el("h3", "", "What your porch said back"));
     for (const a of mine) { const d = el("div", "a"); d.append(a.m.text, el("small", "", `${Math.max(0, Math.round(a.m.t - m.t))} s after the knock`)); sec.append(d); }
-    if (!mine.length) { const w = el("div", "wait"), hops = (m.path || []).length, waited = (Date.now() - k.at) / 1000;
-      if (!p.lit) w.append("The porch is dark, so it stays quiet.");
-      else if (p.lit_at && m.t < p.lit_at) w.append("The porch was dark when this came in, so it stayed quiet.");
-      else if (max != null && hops > max) { w.append(`Beyond the porch's reach: this came ${plural(hops, "hop")} and the brightness is set to ${max}. `); const b = btn("", "", "Change", () => open({ kind: "home" })); w.append(b); }
-      else if (others.length) w.append("Another porch answered first, so yours stays quiet: one question gets one answer.");
-      else if (waited < 90) w.append(el("i"), "Waiting for the porch to answer…");
-      else w.append("No answer from this porch. It answers explicit requests (porchlight, knock, a #name, help), a few per person, and leaves the rest alone.");
+    if (!mine.length) { const w = el("div", "wait"), [text, waiting, change] = knockWait(k);
+      if (waiting) w.append(el("i")); w.append(text);
+      if (change) w.append(btn("", "", "Change", () => open({ kind: "home" })));
       sec.append(w); }
     box.append(sec);
   } else if (mine.length) { const sec = el("div", "ans"); for (const a of mine) { const d = el("div", "a"); d.append(a.m.text); sec.append(d); } box.append(sec); }
@@ -3261,8 +3302,7 @@ async function pollLive() {
   status();
 }
 setInterval(() => { if (!document.hidden) pollLive(); }, 2500);
-NARROW.addEventListener("change", placeTime); placeTime();
-$("timeMore").onclick = () => { const o = $("time").classList.toggle("open"); $("timeMore").setAttribute("aria-expanded", String(o)); if (o) drawHist(); };
+NARROW.addEventListener("change", () => { placeTime(); phoneTab(); }); placeTime();
 if (AWAY.rail) setAway("rail", true);
 applyTheme(); status();
 loadNodes().then(() => { if (!fitted && me && me.lat != null) map.jumpTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), HOME_ZOOM) }); });

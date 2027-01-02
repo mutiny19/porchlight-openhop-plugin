@@ -170,14 +170,23 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
 
 - **A phone.** Narrow screens (760 px and under) get a bottom sheet. After the owner found the map and the channel
   list hard to see together and long lists hard to read (January 2027), the sheet shows one part at a time: a switch
-  between "Your porch" and "The neighborhood" (remembered), the timeline folded to its one line with a "Chart" button,
-  lower rows with group headings that stay in view, and a starting height of a little over half the screen so the map
-  and the first rows show together. Nothing was reworded or removed; wide screens are unchanged. Checked in a phone-sized
+  between "Your porch", "The neighborhood" and "Time" (remembered; the timeline is the third part, so no row sits
+  between the header and the list), a tighter header, lower rows with group headings that stay in view, and a starting
+  height of a little over half the screen so the map and the first rows show together. Sized for an iPhone 15 in Safari
+  (about 393 by 660 px visible): three channel rows at the starting height, eight at full height. Text fields are 16 px
+  on phones so iOS does not zoom the page when one is tapped. Nothing was reworded or removed; wide screens are unchanged. Checked in a phone-sized
   browser window with demo data, still not on a real phone.
 - **A fresher look (January 2027, owner: "the whole UI/UX is open to your improvements").** Headings are in plain case
   instead of small capitals; each channel's activity bars are in that channel's colour; the facts in a channel's view
-  are a grid with the label over the value. On a phone a knock is a short banner (who, what, the latest answer) with a
-  "Details" button, so the map and the knock's path stay in view.
+  are a grid with the label over the value.
+- **One switch on every width.** The panel shows "Your porch" or "The neighborhood" on wide screens too, so phone and
+  desktop work the same way (owner: "carry this into the desktop view too, so they are cohesive"). Wide screens keep
+  their timeline beside the map, so "Time" is a part of the switch only on phones.
+- **A knock opens nothing over the map** (owner: "instead of the new window for knocks, couldn't we just pulse the Your
+  porch button?"). "Your porch" pulses and keeps a dot until it is looked at. The card shows the knock, one line saying
+  what the porch is doing about it (waiting, dark, out of reach, another porch answered: the same words as before) and
+  then its answers. The details panel (the way in, the signal) opens from that line on a wide screen; on a phone the
+  line opens #porchlight. This replaces the slide-out that used to open by itself.
 - **Repeater names beside a passing message** are drawn only when the map is zoomed in close (zoom 10.5 and up) and not
   on a phone. The owner asked whether they help; on a wide view they pile up, while the channel and where the post
   started are on the message itself and each message's route is in the channel's list. Repeaters still light up.
