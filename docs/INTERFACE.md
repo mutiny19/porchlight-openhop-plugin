@@ -168,7 +168,12 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
 
 ## Open questions
 
-- **A phone.** The layout has a bottom sheet for narrow screens that has not been tried on a real phone.
+- **A phone.** Narrow screens (760 px and under) get a bottom sheet. After the owner found the map and the channel
+  list hard to see together and long lists hard to read (January 2027), the sheet shows one part at a time: a switch
+  between "Your porch" and "The neighborhood" (remembered), the timeline folded to its one line with a "Chart" button,
+  lower rows with group headings that stay in view, and a starting height of a little over half the screen so the map
+  and the first rows show together. Nothing was reworded or removed; wide screens are unchanged. Checked in a phone-sized
+  browser window with demo data, still not on a real phone.
 - **Size of the plugin's data.** Bounded: the index lists at most 100 posts per channel plus a count per channel per
   hour (about 50 KB on the repeater it was developed on). `runtime.json` is read by the page every 5 seconds while
   its tab is visible.

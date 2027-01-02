@@ -281,7 +281,7 @@
   #darkCard { padding:8px 8px 8px 14px; display:flex; align-items:center; gap:10px; font-weight:500; border-radius:999px; white-space:nowrap; }
 
   /* ---- phones: the panel is a bottom sheet ---- */
-  #grab { display:none; }
+  #grab, #phoneTabs, #timeMore { display:none; }
   @media (max-width:760px) {
     :root { --ctl:40px; }
     #rail { top:auto; left:0; right:0; bottom:0; width:auto; height:var(--sheet, 240px); border-radius:var(--r-lg) var(--r-lg) 0 0;
@@ -298,8 +298,24 @@
       border-bottom:1px solid var(--rule); padding:8px 16px; }
     #timeTab, #railTab, #railFold, #timeFold { display:none !important; }
     .maplibregl-ctrl-bottom-right { display:none; }
-    .row { min-height:60px; }
+    .row { min-height:52px; padding-top:6px; padding-bottom:6px; }
     #badge { top:60px; left:12px; }
+    /* one part of the panel at a time, so the channel list is one tap away and gets the whole sheet */
+    #phoneTabs { display:flex; position:sticky; top:0; z-index:3; margin:0; height:52px; box-sizing:border-box; padding:8px 12px; background:var(--paper); box-shadow:0 1px 0 var(--rule); }
+    #phoneTabs button { flex:1; white-space:nowrap; }
+    #phoneTabs[hidden] { display:none; }
+    #body[data-tab="hood"] #doing { display:none; }
+    #body[data-tab="porch"] .scroll > .head, #body[data-tab="porch"] #hood, #body[data-tab="porch"] #list, #body[data-tab="porch"] #ownerRows,
+    #body[data-tab="porch"] #findWrap, #body[data-tab="porch"] #found { display:none; }
+    #body[data-tab="hood"] #hood { display:none; }
+    #phoneTabs:not([hidden]) ~ .head { padding-top:8px; padding-bottom:4px; } #phoneTabs:not([hidden]) ~ .head h2 { display:none; }   /* the switch already says it */
+    #list .grp { padding-top:8px; }
+    #list .grp { position:sticky; top:52px; z-index:2; background:var(--paper); padding-bottom:6px; } #phoneTabs[hidden] ~ #list .grp { top:0; }
+    /* the timeline folds to its one line of words; the button opens the chart */
+    #timeMore { display:inline-flex; margin-left:auto; flex:none; }
+    #time:not(.open) #periods, #time:not(.open) #hist, #time:not(.open) .axis { display:none; }
+    #time:not(.open) .top { flex-wrap:nowrap; } #time.open #timeMore svg { transform:rotate(180deg); }
+    #status { white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   }
   @media (prefers-reduced-motion: reduce) { .row.now .bar, .sheet { animation:none; } .glass, :root { transition:none; } }
   .calm .row.now .bar, .calm .sheet { animation:none; }
@@ -404,6 +420,7 @@
 <button type="button" class="chip glass" id="railTab" hidden aria-controls="rail" aria-expanded="false"></button>
 <section id="time" class="glass away" aria-label="Time window" inert>
   <div class="top"><b id="winText">Last 7 days</b><span id="winSub" class="mute num"></span>
+    <button type="button" class="btn" id="timeMore" aria-expanded="false" aria-controls="hist">Chart<svg class="i sm"><use href="#i-down"/></svg></button>
     <div class="seg" id="periods" role="group" aria-label="Period">
       <button type="button" data-h="24" aria-pressed="false">Day</button><button type="button" data-h="72" aria-pressed="false">3 days</button>
       <button type="button" data-h="168" aria-pressed="true">Week</button><button type="button" data-h="720" aria-pressed="false">Month</button></div>
@@ -1596,7 +1613,7 @@ function fitToData() {   // open on what's actually heard, not a fixed zoom
   if (pts.length < 2 || !map.loaded()) { if (me && me.lat != null && pts.length < 2) { map.jumpTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), HOME_ZOOM) }); } return; }
   fitted = true;
   const b = pts.reduce((bb, p) => bb.extend(p), new maplibregl.LngLatBounds(pts[0], pts[0]));
-  map.fitBounds(b, { padding: { top: 90, bottom: 90, left: 60, right: NARROW.matches ? 60 : 420 }, maxZoom: 11.5, duration: 0 });
+  map.fitBounds(b, { padding: { top: 90, bottom: NARROW.matches ? Math.round(innerHeight * 0.56) + 30 : 90, left: 60, right: NARROW.matches ? 60 : 420 }, maxZoom: 11.5, duration: 0 });
 }
 
 // ---- the map's own layers ----------------------------------------------------------------------------------
@@ -1786,7 +1803,7 @@ function open(sel, opts = {}) {
   renderAll(); saveUrl(); porchState();
   if (S.sel && (S.sel.kind === "chan" || S.sel.kind === "rep")) loadActivity();
   if (S.sel && opts.fly) flyTo(S.sel);
-  if (S.sel && NARROW.matches) setSheet(Math.round(innerHeight * 0.6));
+  if (S.sel && NARROW.matches && rail.getBoundingClientRect().height < innerHeight * 0.5) setSheet(SNAP()[2]);
   if (!S.sel) { reachMax = 0; drawReach(); if (opener && document.contains(opener)) opener.focus(); opener = null; }
 }
 function flyTo(sel) {
@@ -1828,6 +1845,9 @@ function buildList() {
     if (ev.key === "Enter" && first) first.click(); else if (ev.key === "ArrowDown" && first) { ev.preventDefault(); first.focus(); }
     else if (ev.key === "Escape" && find.value) { ev.stopPropagation(); find.value = ""; searchFor(""); } };
   find.onblur = () => setTimeout(() => { if (!find.value && !found.contains(document.activeElement)) fw.hidden = true; }, 150);
+  const tabs = el("div", "seg"); tabs.id = "phoneTabs"; tabs.hidden = true; tabs.setAttribute("role", "group"); tabs.setAttribute("aria-label", "Show");
+  for (const [k, t] of [["porch", "Your porch"], ["hood", "The neighborhood"]]) { const b = el("button", "", t); b.type = "button"; b.dataset.k = k; b.onclick = () => phoneTab(k, true); tabs.append(b); }
+  wrap.append(tabs);
   const doing = el("div"); doing.id = "doing"; doing.hidden = true;
   wrap.append(doing);
   const head = el("div", "head"), h = el("h2", "", "The neighborhood"); h.id = "listTitle";
@@ -1835,7 +1855,7 @@ function buildList() {
   const seg = el("div", "seg"); seg.setAttribute("role", "group"); seg.setAttribute("aria-label", "Order");
   for (const [k, t] of [["latest", "Last heard"], ["busiest", "Busiest"], ["newest", "Newest"]]) { const b = el("button", "", t); b.type = "button"; b.setAttribute("aria-pressed", String(S.sort === k));
     b.onclick = () => { S.sort = k; for (const x of seg.children) x.setAttribute("aria-pressed", String(x === b)); renderList(); }; seg.append(b); }
-  const sb = btn("icon quiet", "search", "", () => { fw.hidden = false; find.focus(); }); sb.id = "findBtn"; sb.setAttribute("aria-label", "Find a channel, repeater or porch"); sb.title = "Find ( / )";
+  const sb = btn("icon quiet", "search", "", () => { phoneTab("hood"); fw.hidden = false; find.focus(); }); sb.id = "findBtn"; sb.setAttribute("aria-label", "Find a channel, repeater or porch"); sb.title = "Find ( / )";
   const right = el("div", "acts"); right.style.gap = "4px"; right.append(seg, sb);
   head.append(h, right);
   const ul = el("ul"); ul.id = "list";
@@ -1908,12 +1928,23 @@ const ownerChan = id => (ownerChans() || []).find(c => c.name === id || c.key ==
 // how many messages today and the last day by the hour. Its colour bar and "talking now" tie it to the map.
 // What the porch is doing for the mesh, in three lines, from what the plugin already reports: whether it is answering,
 // what was asked of it and what it said today in #porchlight, and what it reads and tries.
+// Phones: the panel shows "Your porch" or "The neighborhood", not both in one long strip. Without a porch card there is
+// nothing to switch between, so the switch stays away and the list shows.
+function phoneTab(k, chosen) {
+  const t = $("phoneTabs"), d = $("doing"); if (!t) return;
+  if (chosen) localStorage.setItem("pl-tab", k);
+  const can = !!(d && !d.hidden); t.hidden = !can;
+  k = can ? (k || localStorage.getItem("pl-tab") || "porch") : "hood";
+  $("body").dataset.tab = k;
+  for (const b of t.children) b.setAttribute("aria-pressed", String(b.dataset.k === k));
+  if (chosen) t.parentElement.scrollTop = 0;
+}
 function renderDoing() {
   const d = $("doing"); if (!d) return;
-  if (!(OWNER && OWNER.signedIn && OWNER.channels)) { d.hidden = true; return; }
+  if (!(OWNER && OWNER.signedIn && OWNER.channels)) { d.hidden = true; phoneTab(); return; }
   const p = OWNER.porch || {}, now = Date.now() / 1000, all = porchMsgs().slice().sort((a, b) => b.t - a.t), day = all.filter(m => now - m.t < 86400);
   const mine = day.filter(m => m.sender === "Porchlight" && m.path == null), others = day.filter(m => m.sender === "Porchlight" && m.path != null), asks = day.filter(m => m.sender !== "Porchlight" && talkKind(m)[0] === "knock");
-  d.hidden = false; d.replaceChildren();
+  d.hidden = false; d.replaceChildren(); phoneTab();
   const t = el("span", "t"); t.append("Your porch in #porchlight", el("span", "", `${plural(asks.length, "ask")} · ${plural(mine.length, "answer")} today`)); d.append(t);
   const lead = el("span", "l");
   if (!p.lit) lead.append(el("b", "", "Dark: it is listening, but answers no one."), " Switch it on above and people nearby can ask it which channels are active.");
@@ -2714,7 +2745,7 @@ function mapOnly() {
   hiddenAll = { ...AWAY }; for (const k of ["rail", "time"]) setAway(k, true); $("layers").hidden = true; $("railTab").hidden = true; $("timeTab").hidden = true;
   say("Map only. Press H to bring the panels back.");
 }
-const SNAP = () => [64, Math.min(260, Math.round(innerHeight * 0.36)), Math.round(innerHeight * 0.6), Math.round(innerHeight * 0.92)];
+const SNAP = () => [64, Math.round(innerHeight * 0.34), Math.round(innerHeight * 0.56), Math.round(innerHeight * 0.92)];
 function setSheet(h) { document.documentElement.style.setProperty("--sheet", `${Math.round(h)}px`); $("grab").setAttribute("aria-expanded", String(h > 80)); }
 function placeTime() {   // on a phone the timeline lives in the panel, open
   if (NARROW.matches) { $("sign").after($("time")); $("time").classList.remove("away", "glass"); $("time").inert = false; }
@@ -2731,7 +2762,7 @@ function placeTime() {   // on a phone the timeline lives in the panel, open
   grab.addEventListener("click", () => { if (moved) return; const h = rail.getBoundingClientRect().height, s = SNAP(), i = s.findIndex(x => Math.abs(x - h) < 30); setSheet(s[(i + 1) % s.length]); });
   grab.addEventListener("keydown", e => { const s = SNAP(), h = rail.getBoundingClientRect().height, i = s.reduce((b, x, k) => Math.abs(x - h) < Math.abs(s[b] - h) ? k : b, 0);
     if (e.key === "ArrowUp") { e.preventDefault(); setSheet(s[Math.min(s.length - 1, i + 1)]); } else if (e.key === "ArrowDown") { e.preventDefault(); setSheet(s[Math.max(0, i - 1)]); } });
-  setSheet(SNAP()[1]);
+  setSheet(SNAP()[2]);
 })();
 document.addEventListener("keydown", ev => {
   if (ev.ctrlKey || ev.metaKey || ev.altKey) return;
@@ -3196,6 +3227,7 @@ async function pollLive() {
 }
 setInterval(() => { if (!document.hidden) pollLive(); }, 2500);
 NARROW.addEventListener("change", placeTime); placeTime();
+$("timeMore").onclick = () => { const o = $("time").classList.toggle("open"); $("timeMore").setAttribute("aria-expanded", String(o)); if (o) drawHist(); };
 if (AWAY.rail) setAway("rail", true);
 applyTheme(); status();
 loadNodes().then(() => { if (!fitted && me && me.lat != null) map.jumpTo({ center: [me.lon, me.lat], zoom: Math.max(map.getZoom(), HOME_ZOOM) }); });
