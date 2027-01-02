@@ -174,6 +174,11 @@ Read from the MeshCore firmware and openHop's source (2026-12-18):
 - **A CoreScope is not a setting.** Owners asked how to add one. Porches never contact a CoreScope: the daily Names job
   reads the ones in `tools/corescopes.json` for every porch. The page says so and links to GitHub to suggest one.
 
+- **Sign-in (0.15.6).** The owner asked whether Porchlight could have its own sign-in for openHop. It does not take the
+  password: a plugin page asking for the dashboard password is a question for the openHop team first. Instead the page
+  keeps the sign-in alive in a background tab, and a lapsed one is a button that opens openHop in a new tab; the page
+  resumes by itself.
+
 ## Open questions
 
 - **A phone.** Narrow screens (760 px and under) get a bottom sheet. After the owner found the map and the channel

@@ -39,6 +39,10 @@ and sends is the same as in 0.15.5.
   its key.
 - **A post on a channel the map can't name** is labelled as the list names it, "Unknown channel 9E", instead of
   "a channel". Channel data packets are named the same way as channel text (they were always "a channel").
+- **The sign-in runs out less often, and is one press to get back.** The page renews the openHop sign-in while its tab
+  is in the background too (it asks openHop for nothing else there). When the sign-in has run out, a "Sign in to
+  openHop" button opens openHop in its own tab, and the Porchlight page carries on by itself once you have signed in.
+  Porchlight never sees or asks for the password.
 - **Replay shows the day and time** of what it is playing, and plays the day in order from its start (it began at a
   random moment). Its button is now with the timeline too ("Time" on a phone), not only in Look and sound.
 

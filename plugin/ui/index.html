@@ -948,6 +948,12 @@
   refresh();
   setInterval(() => { if (!document.hidden) refresh(); }, 5000);   // nothing is asked of openHop while the tab is hidden
   document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
+  // The sign-in lasts 15 minutes and can't be renewed once it has run out. A tab in the background asks openHop for
+  // nothing else, but it does renew the sign-in when that is within five minutes of ending, so coming back to the tab
+  // doesn't mean signing in again. (A phone that suspends the tab, or a closed browser, still lets it run out.)
+  setInterval(() => { renewSoon(); }, 60000);
+  // Signed in again in another tab (the button below opens one): carry on here at once, without a reload.
+  window.addEventListener("storage", (e) => { if (e.key === TOKEN_KEY && validToken()) refresh(); });
 })();
 </script>
 
@@ -2913,7 +2919,8 @@ PL.on = m => {
 // the one thing that needs the owner, if any: shown on the house, in the status line and at the top of the porch sheet
 function ownerNeeds() {
   if (!OWNER) return null;
-  if (!OWNER.signedIn) return { bad: true, text: "Sign-in ran out. Sign in to openHop again.", link: ["Open openHop", OWNER.dashboard || "/"] };
+  if (!OWNER.signedIn) return { bad: true, text: "Sign-in ran out. Sign in to openHop again.", link: ["Sign in to openHop", OWNER.dashboard || "/"],
+    fix: ["Sign in to openHop", () => { window.open(OWNER.dashboard || "/", "_blank"); }] };   // in its own tab: this page carries on by itself once that is done
   if (OWNER.needsConnect) return { bad: OWNER.tokenRefused, text: OWNER.tokenRefused ? "openHop no longer accepts Porchlight's access. Connect again." : "Not connected to this repeater yet.", act: ["Connect", () => rpc("connect")] };
   const p = OWNER.porch || {};
   if (p.lit && p.scope_problem) return { bad: true, text: `Lit, but sending nothing: ${p.scope_problem}`, fix: ["Clear the region: post to every repeater", () => rpc("clearScope").catch(() => {})] };
@@ -3189,7 +3196,7 @@ SHEETS.home = () => {
     const pad = sh.pad, p = OWNER.porch || {}, need = ownerNeeds(), air = p.air || {};
     if (!sh.built) {
       if (!(OWNER.signedIn && OWNER.fields)) { draw(sh, [need && need.text], pd => { pd.append(el("div", "sub", need ? need.text : "Loading…"));
-        if (need && need.link) { const l = el("a", "btn primary", need.link[0]); l.href = need.link[1]; l.target = "_top"; const d = el("div", "acts"); d.append(l); pd.append(d); } }); return; }
+        if (need && need.link) { const l = el("a", "btn primary", need.link[0]); l.href = need.link[1]; l.target = "_blank"; l.rel = "noopener"; const d = el("div", "acts"); d.append(l); pd.append(d); } }); return; }
       sh.built = true; pad.replaceChildren(document.getElementById("porchTpl").content.cloneNode(true));
       // Region scope is chosen from the regions this repeater carries in openHop, never typed: a region it doesn't
       // carry is one it wouldn't relay. None is the default.
